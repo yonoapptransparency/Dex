@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Star, ShieldCheck, MoreVertical, Share2, Flag } from 'lucide-react';
-import { cn, safeVibrate } from '../../lib/utilsPublic';
+import { cn, safeVibrate, isAppComingSoon } from '../../lib/utilsPublic';
 import { getOptimizedImageUrl } from '../../seo/utils';
 import { preloadAppDetails } from '../../lib/preloadHelper';
 
@@ -161,11 +161,10 @@ const AppOptionsMenu = ({ app, onMenuToggle }: { app: any; onMenuToggle?: (isOpe
 export const AppListItem = React.memo(({ app, index, hasBanner = false }: { app: any; index?: number; hasBanner?: boolean }) => {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const displayIndex = index !== undefined ? index : (app.serial_number || 1);
-  const isActuallyComingSoon = React.useMemo(() => {
-    if (!app.is_coming_soon) return false;
-    if (!app.publish_date) return true;
-    return new Date(app.publish_date).getTime() > Date.now();
-  }, [app.is_coming_soon, app.publish_date]);
+  const isActuallyComingSoon = React.useMemo(
+    () => isAppComingSoon(app),
+    [app.is_coming_soon, app.publish_date]
+  );
   
   const isAboveFold = displayIndex <= 8;
   const isEagerRow = index !== undefined && index <= 4;
@@ -250,11 +249,10 @@ export const AppListItem = React.memo(({ app, index, hasBanner = false }: { app:
 export const TopChartItem = React.memo(({ rank, app }: { rank: number; app: any }) => {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const displayIndex = rank;
-  const isActuallyComingSoon = React.useMemo(() => {
-    if (!app.is_coming_soon) return false;
-    if (!app.publish_date) return true;
-    return new Date(app.publish_date).getTime() > Date.now();
-  }, [app.is_coming_soon, app.publish_date]);
+  const isActuallyComingSoon = React.useMemo(
+    () => isAppComingSoon(app),
+    [app.is_coming_soon, app.publish_date]
+  );
 
   const isAboveFold = rank <= 8;
   return (

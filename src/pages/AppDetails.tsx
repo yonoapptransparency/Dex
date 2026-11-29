@@ -28,6 +28,7 @@ import { AppSimilarCarousel } from '../components/public/appDetails/AppSimilarCa
 import AppNotFound from '../components/public/appDetails/AppNotFound';
 import { buildSoftwareSchema, buildWebPageSchema, buildBreadcrumbSchema, buildFaqSchema } from '../components/public/appDetails/appDetailsSchemas';
 import { normalizeFileSize, resolveSpecificAppCategory } from '../seo/utils';
+import { isAppComingSoon, getComingSoonRemainingMs } from '../lib/utilsPublic';
 
 export { AppDetailsSkeleton };
 
@@ -76,9 +77,34 @@ export default function AppDetails() {
         ? prefetched
         : null;
 
-    let resolvedApp = validFetchedApp || validPrefetched;
-    if (!resolvedApp && Array.isArray(mockApps)) {
-      resolvedApp = resolveAppSlug(cleanKey, mockApps);
+    const contextApp = Array.isArray(mockApps) ? resolveAppSlug(cleanKey, mockApps) : null;
+    const toTs = (item: any): number => {
+      if (!item?.updated_at) return 0;
+      const parsed = Date.parse(String(item.updated_at));
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+
+    let resolvedApp = validFetchedApp || validPrefetched || contextApp;
+    if (resolvedApp && contextApp && resolvedApp !== contextApp) {
+      // Never let a stale prefetched/cached object overwrite newer live catalog state (e.g. Coming Soon toggled in Admin)
+      const ctxTs = toTs(contextApp);
+      const resTs = toTs(resolvedApp);
+      if (ctxTs > resTs) {
+        resolvedApp = {
+          ...resolvedApp,
+          ...contextApp,
+          description_html: resolvedApp.description_html || contextApp.description_html || '',
+          features_html: resolvedApp.features_html || contextApp.features_html || '',
+          screenshots: (Array.isArray(resolvedApp.screenshots) && resolvedApp.screenshots.length > 0) ? resolvedApp.screenshots : (contextApp.screenshots || []),
+          faqs: (Array.isArray(resolvedApp.faqs) && resolvedApp.faqs.length > 0) ? resolvedApp.faqs : (contextApp.faqs || []),
+        };
+      } else if (resolvedApp.is_coming_soon === undefined && contextApp.is_coming_soon !== undefined) {
+        resolvedApp = {
+          ...resolvedApp,
+          is_coming_soon: contextApp.is_coming_soon,
+          publish_date: resolvedApp.publish_date || contextApp.publish_date || '',
+        };
+      }
     }
     if (!resolvedApp && typeof window !== 'undefined' && (window as any).__INITIAL_DATA__?.apps) {
       resolvedApp = resolveAppSlug(cleanKey, (window as any).__INITIAL_DATA__.apps);
@@ -151,7 +177,7 @@ export default function AppDetails() {
   const [reviewsRefreshKey] = useState(0);
   const liveStats = useLiveAppStats(app?.id || '', app?.slug || '');
 
-  const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
+  const [timeRemaining, setTimeRemaining] = useState<number | null>(() => getComingSoonRemainingMs(app));
   const [shareToast, setShareToast] = useState(false);
 
   useEffect(() => {
@@ -261,22 +287,23 @@ export default function AppDetails() {
   }, [mockApps, app?.category, app?.id, app?.slug, app?.serial_number, specificCategory]);
 
   useEffect(() => {
-    if (!app?.is_coming_soon || !app?.publish_date) {
-      setTimeRemaining(null);
+    const initialRemaining = getComingSoonRemainingMs(app);
+    setTimeRemaining(initialRemaining);
+    if (initialRemaining === null || initialRemaining <= 0) {
       return;
     }
 
     const calculateRemaining = () => {
-      const remaining = new Date(app.publish_date!).getTime() - new Date().getTime();
-      setTimeRemaining(remaining > 0 ? remaining : 0);
+      const remaining = getComingSoonRemainingMs(app);
+      setTimeRemaining(remaining);
     };
 
-    calculateRemaining();
     const interval = setInterval(calculateRemaining, 1000);
     return () => clearInterval(interval);
   }, [app?.is_coming_soon, app?.publish_date]);
 
-  const isActuallyComingSoon = app?.is_coming_soon && (timeRemaining === null || timeRemaining > 0);
+  const effectiveRemaining = timeRemaining !== null ? timeRemaining : getComingSoonRemainingMs(app);
+  const isActuallyComingSoon = Boolean(isAppComingSoon(app) && (effectiveRemaining === null || effectiveRemaining > 0));
 
   const activeSlugRef = useRef<string>(slug?.toLowerCase().trim() || '');
   activeSlugRef.current = slug?.toLowerCase().trim() || '';
@@ -364,18 +391,20 @@ export default function AppDetails() {
       return;
     }
 
-    // 3. Instant 0ms memory fallback from static dataset (never overwrite an already-resolved live API fetchedApp)
+    // 3. Resilient static-dataset fallback (only invoked if lightweight API fails, preventing 1.56 MB bandwidth contention on normal mobile loads)
     let cancelled = false;
-    loadFullStaticDataset().then(dataset => {
-      if (cancelled || activeSlugRef.current !== slugKey) return;
-      const match = resolveAppSlug(slugKey, dataset?.apps || []);
-      if (match && match.description_html && match.description_html.trim().length > 10) {
-        setFetchedApp(prev => prev || match);
-        if (updateAppDetail && (!app?.description_html || app.description_html.trim().length < 15)) {
-          updateAppDetail(match);
+    const fallbackToStaticDataset = () => {
+      loadFullStaticDataset().then(dataset => {
+        if (cancelled || activeSlugRef.current !== slugKey) return;
+        const match = resolveAppSlug(slugKey, dataset?.apps || []);
+        if (match && match.description_html && match.description_html.trim().length > 10) {
+          setFetchedApp(prev => prev || match);
+          if (updateAppDetail && (!app?.description_html || app.description_html.trim().length < 15)) {
+            updateAppDetail(match);
+          }
         }
-      }
-    }).catch(() => {});
+      }).catch(() => {});
+    };
 
     // 4. Reuse any hover/touchstart in-flight prefetch promise before spawning a new network request
     const existingInFlight = getInFlightAppFetch(slugKey);
@@ -387,9 +416,15 @@ export default function AppDetails() {
           if (prefetchedApp) {
             if (updateAppDetail) updateAppDetail(prefetchedApp);
             setFetchedApp(prefetchedApp);
+          } else {
+            fallbackToStaticDataset();
           }
         })
-        .catch(() => {})
+        .catch(() => {
+          if (!cancelled && activeSlugRef.current === slugKey) {
+            fallbackToStaticDataset();
+          }
+        })
         .finally(() => {
           if (!cancelled && activeSlugRef.current === slugKey) {
             setIsFetchingDetails(false);
@@ -430,12 +465,17 @@ export default function AppDetails() {
           }
           if (updateAppDetail) updateAppDetail(data.app);
           setFetchedApp(data.app);
+        } else {
+          fallbackToStaticDataset();
         }
       })
       .catch(err => {
         // Release lock on abort or transient network error so revisiting recovers cleanly
         if (err?.name === 'AbortError' || !cancelled) {
           delete syncAttemptedRef.current[slugKey];
+        }
+        if (err?.name !== 'AbortError' && err?.message !== 'HTTP 404' && !cancelled && activeSlugRef.current === slugKey) {
+          fallbackToStaticDataset();
         }
       })
       .finally(() => {

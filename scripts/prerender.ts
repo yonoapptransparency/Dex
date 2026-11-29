@@ -7,7 +7,7 @@ import { injectSeoTags, fetchStoreData, cleanRootContainer } from '../src/seoHel
 import { generateAllSitemaps, generateRobotsTxt, extractCanonicalCategories, buildEdgeRouteManifest } from '../src/lib/sitemapGenerator';
 import { formatPageTitle } from '../src/lib/seoUtils';
 import { compileCanonicalApp, compileCanonicalNews, generateStaticDataFileCode, sanitizePublicSettings } from '../src/lib/canonicalCompiler';
-import { optimizeCompiledCss, clearCriticalCssCache } from '../src/seo/criticalCss';
+import { optimizeCompiledCss, clearCriticalCssCache, getCriticalCss } from '../src/seo/criticalCss';
 
 function sanitizePublicApp(app: any): any {
   if (!app || typeof app !== 'object') return app;
@@ -120,10 +120,34 @@ async function prerender() {
   
   try {
     const HOST = process.env.PUBLIC_DOMAIN || process.env.VITE_PUBLIC_DOMAIN || 'https://www.rummydex.com';
-    let originalTemplate = cleanRootContainer(fs.readFileSync(indexHtmlPath, 'utf-8'));
+    const rawBuiltTemplate = cleanRootContainer(fs.readFileSync(indexHtmlPath, 'utf-8'));
 
-    // Inline optimized compiled Vite CSS directly into <head> to eliminate render-blocking CSS network round-trips and prevent FOUC (A1, A2, A10)
-    originalTemplate = originalTemplate.replace(
+    // Helper to move module scripts / modulepreload to the end of <head> so critical CSS & preloads parse first
+    const moveModuleTagsToHeadEnd = (html: string): string => {
+      const tags: string[] = [];
+      const stripped = html.replace(
+        /\s*(?:<script\s+type=["']module["'][^>]*src=["']\/?assets\/[^"']+["'][^>]*><\/script>|<link\s+rel=["']modulepreload["'][^>]*href=["']\/?assets\/[^"']+["'][^>]*\/?>)/gi,
+        (match) => {
+          tags.push(match.trim());
+          return '';
+        }
+      );
+      if (tags.length > 0 && stripped.includes('</head>')) {
+        return stripped.replace('</head>', () => `    ${tags.join('\n    ')}\n  </head>`);
+      }
+      return stripped;
+    };
+
+    // Build ultra-lean ~4 KB SPA shell (dist/index.spa.html) for dynamic no-store routes (/moreinfo/*, /safety*)
+    // Preserves Vite's browser-cached immutable <link rel="stylesheet" href="/assets/index-*.css"> + 1.2 KB critical shell CSS
+    // instead of re-sending ~220 KB of uncacheable inline CSS on every /moreinfo load/reload over slow mobile networks.
+    let leanSpaTemplate = moveModuleTagsToHeadEnd(rawBuiltTemplate)
+      .replace('<!--__SEO_HEAD__-->', getCriticalCss())
+      .replace(/<title[\s\S]*?<\/title>/gi, '<title></title>')
+      .replace(/<meta\s+[^>]*property=["']og:title["'][^>]*\/?>/gi, '');
+
+    // Inline optimized compiled Vite CSS directly into <head> for prerendered SEO routes & SSR template.html (A1, A2, A10)
+    let originalTemplate = rawBuiltTemplate.replace(
       /<link\s+rel=["']stylesheet["'][^>]*href=["']\/?assets\/([^"']+\.css)["'][^>]*\/?>/gi,
       (fullMatch, cssFileName) => {
         try {
@@ -138,28 +162,15 @@ async function prerender() {
       }
     );
 
-    // Move Vite <script type="module"> and <link rel="modulepreload"> to the end of <head>
-    // so <title>, OpenGraph tags, <link rel="preload" as="image" fetchpriority="high">, and critical CSS
-    // are in the first 4KB of HTML and LCP image downloads before JS bundles compete for mobile bandwidth.
-    const moduleTags: string[] = [];
-    originalTemplate = originalTemplate.replace(
-      /\s*(?:<script\s+type=["']module["'][^>]*src=["']\/?assets\/[^"']+["'][^>]*><\/script>|<link\s+rel=["']modulepreload["'][^>]*href=["']\/?assets\/[^"']+["'][^>]*\/?>)/gi,
-      (match) => {
-        moduleTags.push(match.trim());
-        return '';
-      }
-    );
-    if (moduleTags.length > 0 && originalTemplate.includes('</head>')) {
-      originalTemplate = originalTemplate.replace('</head>', () => `    ${moduleTags.join('\n    ')}\n  </head>`);
-    }
+    originalTemplate = moveModuleTagsToHeadEnd(originalTemplate);
 
-    // Persist pristine clean SPA template files with empty <div id="root"></div> and neutral title
+    // Persist pristine SSR template (with inline CSS for Express dynamic SSR) and ultra-lean SPA shell (for Cloudflare /moreinfo/*)
     const neutralSpaTemplate = originalTemplate
       .replace('<!--__SEO_HEAD__-->', '')
       .replace(/<title[\s\S]*?<\/title>/gi, '<title></title>')
       .replace(/<meta\s+[^>]*property=["']og:title["'][^>]*\/?>/gi, '');
     fs.writeFileSync(path.join(distPath, 'template.html'), neutralSpaTemplate, 'utf-8');
-    fs.writeFileSync(path.join(distPath, 'index.spa.html'), neutralSpaTemplate, 'utf-8');
+    fs.writeFileSync(path.join(distPath, 'index.spa.html'), leanSpaTemplate, 'utf-8');
 
     const data = await syncStaticDataAndSitemaps();
     

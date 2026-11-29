@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { cn } from '../../lib/utilsPublic';
+import { cn, normalizeBannerLink } from '../../lib/utilsPublic';
 import { getOptimizedImageUrl } from '../../seo/utils';
 import { preloadAppDetails } from '../../lib/preloadHelper';
 
@@ -30,7 +30,7 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
     
     const interval = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % items.length);
-    }, 4500); // 4.5s autoplay rotation
+    }, 1200); // 1.2s snappy autoplay rotation
     
     return () => clearInterval(interval);
   }, [items, isHovered, isDragging, isVisible]);
@@ -48,56 +48,61 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
   return (
     <div 
       ref={containerRef}
-      className="w-full relative px-0 sm:px-4 max-w-4xl mx-auto mb-5 group/carousel select-none"
+      className="w-full relative px-0 sm:px-4 max-w-4xl mx-auto mt-1 mb-1.5 xs:mb-2 sm:mb-2.5 group/carousel select-none"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onTouchStart={() => setIsDragging(true)}
+      onTouchEnd={() => setIsDragging(false)}
+      onTouchCancel={() => setIsDragging(false)}
     >
-      <div className="w-full overflow-hidden rounded-2xl sm:rounded-[20px] shadow-sm sm:border border-zinc-100 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950/40 relative h-[110px] xxs:h-[120px] xs:h-[135px] sm:h-[160px] md:h-[185px]">
+      <div className="w-full overflow-hidden rounded-2xl sm:rounded-[20px] shadow-md sm:border border-zinc-200/70 dark:border-zinc-800/80 bg-zinc-900/10 dark:bg-zinc-950/60 relative aspect-[16/7] max-h-[340px]">
         <div 
           className="flex h-full w-full transition-transform duration-300 ease-out"
           style={{ width: `${items.length * 100}%`, transform: `translateX(-${(currentIndex * 100) / items.length}%)` }}
         >
           {items.map((item, i) => {
-            const isExternal = item.link && (item.link.startsWith('http://') || item.link.startsWith('https://') || item.link.startsWith('//'));
             const isJavaScript = item.link && item.link.trim().toLowerCase().startsWith('javascript:');
-            
             if (isJavaScript) return null;
 
+            const { href: resolvedHref, isExternal } = normalizeBannerLink(item.link);
             const rawBannerImg = item.image_url || item.image || '';
+            const hasMetaText = Boolean((item.title && String(item.title).trim()) || (item.subtitle && String(item.subtitle).trim()));
+
             const content = (
               <div className="w-full h-full relative overflow-hidden select-none pointer-events-none">
                 <img 
                   loading={i === 0 ? "eager" : "lazy"}
                   decoding="async"
                   {...(i === 0 ? { fetchPriority: "high" as const } : { fetchPriority: "low" as const })}
-                  width={800}
-                  height={400}
-                  src={getOptimizedImageUrl(rawBannerImg, 600) || `https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=800&h=400&fit=crop`}
-                  srcSet={rawBannerImg ? `${getOptimizedImageUrl(rawBannerImg, 400)} 400w, ${getOptimizedImageUrl(rawBannerImg, 600)} 600w, ${getOptimizedImageUrl(rawBannerImg, 800)} 800w` : undefined}
-                  sizes="(max-width: 640px) 100vw, 800px"
-                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 pointer-events-none"
+                  width={1200}
+                  height={525}
+                  src={getOptimizedImageUrl(rawBannerImg, 900) || `https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=900&h=400&fit=crop`}
+                  srcSet={rawBannerImg ? `${getOptimizedImageUrl(rawBannerImg, 480)} 480w, ${getOptimizedImageUrl(rawBannerImg, 800)} 800w, ${getOptimizedImageUrl(rawBannerImg, 1200)} 1200w` : undefined}
+                  sizes="(max-width: 640px) 100vw, 864px"
+                  className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-500 pointer-events-none"
                   alt={item.title || "Featured banner"}
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = `https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=800&h=400&fit=crop`;
+                    (e.target as HTMLImageElement).src = `https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=900&h=400&fit=crop`;
                   }}
                 />
-                
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent pt-10 pb-3 px-4 sm:px-6 flex flex-col justify-end" />
-                
-                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 flex flex-col justify-end">
-                  <div className="flex items-center gap-1.5 mb-1 bg-black/40  px-2 py-0.5 rounded-full border border-white/10 w-fit">
-                    <Sparkles className="w-3 h-3 text-yellow-400 fill-yellow-400" />
-                    <span className="text-white text-[9px] font-bold uppercase tracking-wider">Featured App</span>
+
+                {hasMetaText && (
+                  <div className="absolute bottom-1.5 left-1.5 sm:bottom-2.5 sm:left-2.5 z-10 max-w-[58%] sm:max-w-[44%] bg-black/55 backdrop-blur-xs border border-white/15 rounded-lg px-2 py-1 sm:px-2.5 sm:py-1.5 shadow-sm">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-300 fill-amber-300 shrink-0" />
+                      {item.title && (
+                        <h3 className="text-white text-[9.5px] xs:text-[10.5px] sm:text-xs font-extrabold tracking-tight leading-tight truncate text-left">
+                          {item.title}
+                        </h3>
+                      )}
+                    </div>
+                    {item.subtitle && (
+                      <p className="text-white/90 text-[7.5px] xs:text-[8.5px] sm:text-[10px] font-medium leading-tight truncate text-left mt-0.5">
+                        {item.subtitle}
+                      </p>
+                    )}
                   </div>
-                  <div>
-                    <h3 className="text-white text-base sm:text-lg md:text-xl font-black tracking-tight leading-none mb-1 text-left">
-                      {item.title}
-                    </h3>
-                    <p className="text-white/80 text-[11px] sm:text-xs font-semibold leading-tight line-clamp-1 text-left">
-                      {item.subtitle}
-                    </p>
-                  </div>
-                </div>
+                )}
               </div>
             );
 
@@ -107,7 +112,7 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
               return (
                 <a 
                   key={`banner-ext-${item.id || i}`}
-                  href={item.link} 
+                  href={resolvedHref} 
                   target="_blank" 
                   rel="noopener noreferrer" 
                   className="h-full block flex-shrink-0"
@@ -119,11 +124,11 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
               );
             }
 
-            const targetSlug = (item.link || '').startsWith('/app/') ? item.link.replace(/^\/app\//, '') : '';
+            const targetSlug = resolvedHref.startsWith('/app/') ? resolvedHref.replace(/^\/app\//, '').split(/[?#]/)[0] : '';
             return (
               <Link
                 key={`banner-int-${item.id || i}`}
-                to={item.link || "/"}
+                to={resolvedHref}
                 onMouseEnter={() => targetSlug && preloadAppDetails(targetSlug)}
                 onFocus={() => targetSlug && preloadAppDetails(targetSlug)}
                 onTouchStart={() => targetSlug && preloadAppDetails(targetSlug)}
@@ -142,14 +147,14 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
         <>
           <button
             onClick={handlePrev}
-            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/60 border border-white/10 text-white  opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-200 focus:outline-none cursor-pointer hidden md:flex"
+            className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 z-10 w-8 h-8 flex items-center justify-center rounded-full bg-black/45 hover:bg-black/65 border border-white/15 text-white opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-200 focus:outline-none cursor-pointer hidden md:flex"
             aria-label="Previous slide"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             onClick={handleNext}
-            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 flex items-center justify-center rounded-full bg-black/40 hover:bg-black/60 border border-white/10 text-white  opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-200 focus:outline-none cursor-pointer hidden md:flex"
+            className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 z-10 w-8 h-8 flex items-center justify-center rounded-full bg-black/45 hover:bg-black/65 border border-white/15 text-white opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-200 focus:outline-none cursor-pointer hidden md:flex"
             aria-label="Next slide"
           >
             <ChevronRight className="w-4 h-4" />
@@ -158,18 +163,18 @@ export const FeaturedBanner = React.memo(({ items }: BannerProps) => {
       )}
 
       {items.length > 1 && (
-        <div className="absolute bottom-1.5 left-0 right-0 flex justify-center gap-1.5 py-1 z-10">
+        <div className="absolute bottom-1.5 right-2 sm:bottom-2.5 sm:right-6 flex items-center gap-1 bg-black/45 backdrop-blur-xs border border-white/15 rounded-full px-1.5 py-1 z-10">
           {items.map((_, i) => (
             <button
               key={`dot-${i}`}
               onClick={() => setCurrentIndex(i)}
-              className="group/dot focus:outline-none cursor-pointer py-1"
+              className="group/dot focus:outline-none cursor-pointer p-0.5"
               aria-label={`Go to slide ${i + 1}`}
             >
               <div 
                 className={cn(
                   "h-1.5 rounded-full transition-all duration-300", 
-                  i === currentIndex ? "w-[18px] bg-white" : "w-[6px] bg-white/40 group-hover/dot:bg-white/60"
+                  i === currentIndex ? "w-[14px] bg-white" : "w-[5px] bg-white/45 group-hover/dot:bg-white/75"
                 )}
               />
             </button>

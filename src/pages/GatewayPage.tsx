@@ -4,12 +4,22 @@ import { useData } from '../contexts/DataContextPublic';
 import { ShieldAlert, ArrowLeft, Shield } from 'lucide-react';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import ClearanceButton from '../components/ClearanceButton';
-import { loadFullStaticDataset } from '../lib/lightFallback';
 import { resolveAppSlug } from '../lib/slugResolver';
 import { getPrefetchedApp } from '../lib/preloadHelper';
 import { getOptimizedImageUrl } from '../seo/utils';
 import { NAV_BREADCRUMB_TTL_MS } from '../lib/gateConfig';
 import { collectEnv } from '../lib/deviceProbe';
+import { warmGatewaySession } from '../hooks/useTurnstileVerification';
+import { isAppComingSoon } from '../lib/utilsPublic';
+
+function formatSlugFallbackName(rawSlug: string): string {
+  const cleaned = String(rawSlug || '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return 'Application';
+  return cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 export default function GatewayPage() {
   const {
@@ -31,8 +41,6 @@ export default function GatewayPage() {
   const cleanSlugKey = slug?.toLowerCase().trim() || '';
 
   const [fetchedApp, setFetchedApp] = useState<any | null>(null);
-  const [staticApps, setStaticApps] = useState<any[]>([]);
-  const [staticLoaded, setStaticLoaded] = useState<boolean>(false);
   const [isFetchingDetails, setIsFetchingDetails] = useState<boolean>(false);
   const [remoteCheckDoneSlug, setRemoteCheckDoneSlug] = useState<string>('');
   const [isBotBlocked, setIsBotBlocked] = useState<boolean>(false);
@@ -112,6 +120,13 @@ export default function GatewayPage() {
     }
   }, [cleanSlugKey, navEval.shouldBounce, navigate]);
 
+  // Pre-warm Turnstile script, hardware probe, and /api/v1/app/session-init at t=0ms
+  // even on direct reloads or OS-killed tab restores before metadata finishes resolving
+  useEffect(() => {
+    if (!cleanSlugKey || navEval.shouldBounce) return;
+    warmGatewaySession(cleanSlugKey);
+  }, [cleanSlugKey, navEval.shouldBounce]);
+
   // Step 5.3: Run client mobile gate & frozen probes once on mount
   useEffect(() => {
     let active = true;
@@ -187,20 +202,17 @@ export default function GatewayPage() {
       if (resolvedFromInitial) return resolvedFromInitial;
     }
 
-    const resolvedFromStatic = resolveAppSlug(cleanSlugKey, staticApps);
-    if (resolvedFromStatic) return resolvedFromStatic;
-
     return null;
-  }, [cleanSlugKey, location.state, mockApps, fetchedApp, staticApps]);
+  }, [cleanSlugKey, location.state, mockApps, fetchedApp]);
 
   // 2. Ultra-Lean App Metadata Fallback (only when app is still unknown after memory/SSR/sessionStorage):
-  // Fetch ONLY the ~300-byte ?lite=1 single-app endpoint first, and ONLY fall back to the larger
-  // offline static dataset if the tiny endpoint fails — dedicating 100% of slow 2G/3G bandwidth to Turnstile.
+  // Fetch ONLY the ~300-byte ?lite=1 single-app endpoint with low priority & bounded timeout.
+  // NEVER download the ~1.5 MB staticData catalog on /moreinfo — if ?lite=1 fails transiently on weak cellular,
+  // render a lightweight slug-derived stub so ClearanceButton + Turnstile still complete cleanly.
   useEffect(() => {
     if (!cleanSlugKey || navEval.shouldBounce) return;
 
     if (app && app.name) {
-      setStaticLoaded(true);
       setRemoteCheckDoneSlug(cleanSlugKey);
       return;
     }
@@ -211,38 +223,31 @@ export default function GatewayPage() {
     let active = true;
     setIsFetchingDetails(true);
 
-    const loadStaticFallback = () =>
-      loadFullStaticDataset()
-        .then((ds) => {
-          if (active && ds?.apps && Array.isArray(ds.apps) && ds.apps.length > 0) {
-            setStaticApps(ds.apps);
-            return;
-          }
-          return fetch('/public-api/staticData.json')
-            .then((r) => r.json())
-            .then((data) => {
-              if (active && data?.apps && Array.isArray(data.apps)) {
-                setStaticApps(data.apps);
-              }
-            });
-        })
-        .catch(() =>
-          fetch('/public-api/staticData.json')
-            .then((r) => r.json())
-            .then((data) => {
-              if (active && data?.apps && Array.isArray(data.apps)) {
-                setStaticApps(data.apps);
-              }
-            })
-            .catch(() => {})
-        );
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 6500);
 
-    fetch(`/api/v1/public/app/${encodeURIComponent(cleanSlugKey)}?lite=1`)
-      .then((res) => {
-        if (res.ok) return res.json();
+    const reqInit: RequestInit & { priority?: string } = {
+      signal: controller.signal,
+      priority: 'low',
+    };
+
+    fetch(`/api/v1/public/app/${encodeURIComponent(cleanSlugKey)}?lite=1`, reqInit)
+      .then(async (res) => {
+        if (res.status === 404) {
+          return { notFound: true as const };
+        }
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          return { notFound: false as const, data };
+        }
         throw new Error(`HTTP ${res.status}`);
       })
-      .then((data) => {
+      .then((outcome) => {
+        if (!active || activeSlugRef.current !== cleanSlugKey) return;
+        if (outcome.notFound) {
+          return;
+        }
+        const data = outcome.data;
         if (data?.status === 'OK' && data?.app) {
           if (
             Array.isArray(data.catalogApps) &&
@@ -253,17 +258,37 @@ export default function GatewayPage() {
             mergeCatalogApps(data.catalogApps);
           }
           if (updateAppDetail) updateAppDetail(data.app);
-          if (active && activeSlugRef.current === cleanSlugKey) {
-            setFetchedApp(data.app);
-          }
+          setFetchedApp(data.app);
           return;
         }
-        return loadStaticFallback();
+        // Unexpected non-404 payload on flaky network: fall back to lightweight local stub
+        setFetchedApp({
+          id: cleanSlugKey,
+          slug: cleanSlugKey,
+          name: formatSlugFallbackName(cleanSlugKey),
+          version: 'Latest',
+          safety_status: 'Verified',
+          is_coming_soon: false,
+          publish_date: '',
+        });
       })
-      .catch(() => loadStaticFallback())
-      .finally(() => {
+      .catch(() => {
+        // Network blip / timeout on weak 2G/3G: keep verification unblocked without pulling 1.5 MB staticData
         if (active && activeSlugRef.current === cleanSlugKey) {
-          setStaticLoaded(true);
+          setFetchedApp({
+            id: cleanSlugKey,
+            slug: cleanSlugKey,
+            name: formatSlugFallbackName(cleanSlugKey),
+            version: 'Latest',
+            safety_status: 'Verified',
+            is_coming_soon: false,
+            publish_date: '',
+          });
+        }
+      })
+      .finally(() => {
+        clearTimeout(timeoutId);
+        if (active && activeSlugRef.current === cleanSlugKey) {
           setIsFetchingDetails(false);
           setRemoteCheckDoneSlug(cleanSlugKey);
         }
@@ -271,6 +296,8 @@ export default function GatewayPage() {
 
     return () => {
       active = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [cleanSlugKey, navEval.shouldBounce, app, mockApps, updateAppDetail, mergeCatalogApps]);
 
@@ -308,13 +335,12 @@ export default function GatewayPage() {
 
   if (
     !app &&
-    (!staticLoaded ||
-      loading ||
+    (loading ||
       isFetchingDetails ||
       (cleanSlugKey && remoteCheckDoneSlug !== cleanSlugKey))
   ) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 min-h-[50vh]">
+      <div className="flex flex-col items-center justify-center py-24 min-h-screen">
         <div className="w-9 h-9 border-[3px] border-black/10 dark:border-white/10 border-t-blue-500 rounded-full animate-spin mb-4" />
         <p className="text-sm font-semibold tracking-wide text-zinc-500 animate-pulse">
           INITIALIZING…
@@ -350,10 +376,10 @@ export default function GatewayPage() {
     );
   }
 
-  const isActuallyComingSoon = app?.is_coming_soon;
+  const isActuallyComingSoon = isAppComingSoon(app);
 
   return (
-    <div className="animate-fade-in select-none pb-40 w-full bg-zinc-50/30 dark:bg-zinc-950/20 min-h-screen">
+    <div className="animate-fade-in select-none pb-16 w-full bg-zinc-50/30 dark:bg-zinc-950/20 min-h-screen">
       {/* Back Button */}
       <div className="max-w-4xl mx-auto mb-4 xs:mb-6 sm:mb-8 pt-4 xs:pt-6 sm:pt-8 px-3 xs:px-4 sm:px-6">
         <Link
@@ -382,7 +408,7 @@ export default function GatewayPage() {
                   <img
                     src={getOptimizedImageUrl(app.icon_url, 128) || app.icon_url}
                     alt={app.name}
-                    loading="eager"
+                    loading="lazy"
                     fetchPriority="low"
                     decoding="async"
                     width={96}
@@ -391,7 +417,9 @@ export default function GatewayPage() {
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-zinc-200 dark:bg-zinc-700 animate-pulse" />
+                  <div className="w-full h-full rounded-[1.1rem] xs:rounded-[1.4rem] sm:rounded-[1.8rem] bg-zinc-200 dark:bg-zinc-700 flex items-center justify-center text-zinc-500 dark:text-zinc-300 font-black text-2xl">
+                    {String(app.name || 'A').charAt(0).toUpperCase()}
+                  </div>
                 )}
               </div>
             </div>

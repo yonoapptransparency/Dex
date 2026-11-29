@@ -17,7 +17,7 @@ export default React.memo(function NewAdditions({ apps, hasBanner = false }: New
 
   return (
     <aside data-nosnippet className="px-0">
-      <h2 className="text-base xxs:text-lg xs:text-xl font-bold mb-2.5 xs:mb-4 mt-3 xs:mt-6 text-zinc-900 dark:text-zinc-100 flex items-center px-0">
+      <h2 className={`text-base xxs:text-lg xs:text-xl font-bold ${hasBanner ? 'mt-1.5 xs:mt-2.5 mb-2 xs:mb-3' : 'mt-3 xs:mt-5 mb-2.5 xs:mb-4'} text-zinc-900 dark:text-zinc-100 flex items-center px-0`}>
         New Additions <BadgeCheck className="w-4 h-4 xs:w-5 xs:h-5 text-blue-500 fill-blue-500/20 ml-1.5" />
       </h2>
       <div className="flex overflow-x-auto gap-2 xxs:gap-2.5 xs:gap-3.5 sm:gap-4 px-2 xxs:px-3 xs:px-4 sm:px-1 pt-1.5 pb-2 mb-2 scrollbar-none snap-x snap-mandatory scroll-smooth -mx-2 xxs:-mx-3 xs:-mx-4 sm:-mx-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
