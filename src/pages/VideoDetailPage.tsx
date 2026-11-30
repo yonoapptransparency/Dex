@@ -287,7 +287,8 @@ export default function VideoDetailPage() {
         title={seoTitle}
         description={vDesc}
         keywords={videoItem.seo_keywords}
-        image={videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : 'https://www.rummydex.com/logo.png'}
+        image={(videoItem.og_image_url || videoItem.thumbnail_url || '').trim() || (videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : undefined)}
+        isCustomWidescreenOg={Boolean((videoItem.og_image_url || videoItem.thumbnail_url || '').trim() || videoId)}
         url={canonicalVideoUrl}
         type="website"
         canonical={canonicalVideoUrl}

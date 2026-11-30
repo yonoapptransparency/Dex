@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { injectSeoTags, fetchStoreData, cleanRootContainer } from '../src/seoHelper';
-import { generateAllSitemaps, generateRobotsTxt, extractCanonicalCategories, buildEdgeRouteManifest } from '../src/lib/sitemapGenerator';
+import { generateAllSitemaps, generateRobotsTxt, generateWebManifestJson, extractCanonicalCategories, buildEdgeRouteManifest } from '../src/lib/sitemapGenerator';
 import { formatPageTitle } from '../src/lib/seoUtils';
 import { compileCanonicalApp, compileCanonicalNews, generateStaticDataFileCode, sanitizePublicSettings } from '../src/lib/canonicalCompiler';
 import { optimizeCompiledCss, clearCriticalCssCache, getCriticalCss } from '../src/seo/criticalCss';
@@ -81,6 +81,7 @@ async function syncStaticDataAndSitemaps() {
     }
     try {
       fs.writeFileSync(path.join(publicPath, 'robots.txt'), generateRobotsTxt(host), 'utf-8');
+      fs.writeFileSync(path.join(publicPath, 'site.webmanifest'), generateWebManifestJson(publicSettings, host), 'utf-8');
     } catch (e) {}
   }
 
@@ -328,15 +329,18 @@ async function prerender() {
       }
     }
 
-    // 3. Write authoritative RFC 9309 robots.txt to both public/robots.txt and dist/robots.txt
+    // 3. Write authoritative RFC 9309 robots.txt and logo-synced site.webmanifest to public and dist
     const robotsTxt = generateRobotsTxt(host);
+    const webManifestJson = generateWebManifestJson(data.settings, host);
     fs.writeFileSync(path.join(distPath, 'robots.txt'), robotsTxt, 'utf-8');
+    fs.writeFileSync(path.join(distPath, 'site.webmanifest'), webManifestJson, 'utf-8');
     if (fs.existsSync(publicPath)) {
       try {
         fs.writeFileSync(path.join(publicPath, 'robots.txt'), robotsTxt, 'utf-8');
+        fs.writeFileSync(path.join(publicPath, 'site.webmanifest'), webManifestJson, 'utf-8');
       } catch (e) {}
     }
-    console.log('Generated sitemaps and synced authoritative robots.txt to public and dist');
+    console.log('Generated sitemaps and synced authoritative robots.txt & site.webmanifest to public and dist');
 
     // 4. Ensure Cloudflare Pages SPA redirects and headers exist in dist
     const redirectsSrc = path.join(publicPath, '_redirects');

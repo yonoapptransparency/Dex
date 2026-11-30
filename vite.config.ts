@@ -675,7 +675,7 @@ export default defineConfig(({mode}) => {
     plugins: [react(), tailwindcss(), adminAuthDevPlugin(env)],
     envPrefix: ['VITE_'],
     define: {
-      __ADMIN_ENABLED__: false,
+      __ADMIN_ENABLED__: true,
       'process.env.NODE_ENV': JSON.stringify(mode === 'production' ? 'production' : (process.env.NODE_ENV || 'development')),
       'process.env.ADMIN_PATH': JSON.stringify(env.ADMIN_PATH || 'admin'),
       'process.env.VITE_ADMIN_PATH': JSON.stringify(env.ADMIN_PATH || 'admin'),
@@ -1007,12 +1007,19 @@ export default defineConfig(({mode}) => {
       }
     },
     server: {
+      hmr: false,
+      ws: false,
       watch: {
         ignored: [
           '**/.data/**',
           '**/aiStudioBrain.json',
           '**/*.log',
-          '**/server_requests.log'
+          '**/server_requests.log',
+          '**/dist/**',
+          '**/public/data/**',
+          '**/api/**',
+          '**/functions/**',
+          '**/.git/**'
         ]
       }
     },

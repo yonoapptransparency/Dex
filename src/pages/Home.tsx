@@ -475,7 +475,7 @@ export default function Home() {
       )}
 
       {isPureHomeRoute && !deferredSearchTerm && activeTab.toLowerCase() !== 'categories' && activeTab.toLowerCase() !== 'top charts' && (
-        <FeaturedBanner items={bannerItems} />
+        <FeaturedBanner items={bannerItems} intervalSeconds={mockSettings.banner_scroll_seconds} />
       )}
 
       {isPureHomeRoute && !deferredSearchTerm && isHomeTab && (

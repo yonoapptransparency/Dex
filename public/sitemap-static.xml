@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://www.rummydex.com/</loc>
     <lastmod>2026-11-29T14:02:17+00:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_png,q_auto,w_512,h_512,c_fill,g_center/v1786624142/1000134293_sbicyb.png</image:loc>
+      <image:title>RummyDex — The Ultimate Casual Gaming &amp; App Hub</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://www.rummydex.com/new-apps</loc>

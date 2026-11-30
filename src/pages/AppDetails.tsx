@@ -13,6 +13,7 @@ import { getCachedLiveAppStats, getCachedLiveReviews } from '../lib/communityFir
 
 import { mockApps as staticMockApps, loadFullStaticDataset } from '../lib/lightFallback';
 import { resolveAppSlug } from '../lib/slugResolver';
+import { isExplicitWidescreenOgUrl } from '../seo/utils';
 import { getPrefetchedApp, getInFlightAppFetch } from '../lib/preloadHelper';
 import AppDetailsSkeleton from '../components/public/AppDetailsSkeleton';
 import AppHeader from '../components/public/AppHeader';
@@ -602,7 +603,7 @@ export default function AppDetails() {
         description={desc}
         keywords={app.seo_keywords}
         image={ogImage}
-        isCustomWidescreenOg={Boolean(app.og_image_url)}
+        isCustomWidescreenOg={isExplicitWidescreenOgUrl(app.og_image_url)}
         canonical={app.canonical_url || `https://www.rummydex.com/app/${app.slug}`}
         schema={[softwareSchema, webPageSchema, ...(faqSchema ? [faqSchema] : [])]}
         breadcrumbSchema={breadcrumbSchema}
