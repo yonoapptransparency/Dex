@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
+    <loc>https://www.rummydex.com/app/jaiho-91</loc>
+    <lastmod>2026-12-01T18:55:22+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784877512/download_16_fznggx.webp</image:loc>
+      <image:title>JAIHO 91</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://www.rummydex.com/app/rumble-rummy</loc>
     <lastmod>2026-12-01T03:02:05+00:00</lastmod>
     <changefreq>daily</changefreq>
@@ -378,16 +388,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1794817832/rummydex_uploads/hppjzflv6fjzwasfhtvi.png</image:loc>
       <image:title>1 2 3 RUMMY</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/jaiho-91</loc>
-    <lastmod>2026-11-07T08:10:17+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784877512/download_16_fznggx.webp</image:loc>
-      <image:title>JAIHO 91</image:title>
     </image:image>
   </url>
   <url>
