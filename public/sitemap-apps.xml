@@ -1,6 +1,76 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
+    <loc>https://www.rummydex.com/app/best-rummy</loc>
+    <lastmod>2026-12-03T15:46:36+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1793678585/rummydex_uploads/wr4kba8ph9ghmst7x6o0.webp</image:loc>
+      <image:title>BEST RUMMY</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/rummy-888</loc>
+    <lastmod>2026-12-03T15:45:15+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1786545949/1000134114_11zon_1_mymv9y.webp</image:loc>
+      <image:title>RUMMY 888</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/ever-777</loc>
+    <lastmod>2026-12-03T15:43:11+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784878592/download_28_mhxps5.webp</image:loc>
+      <image:title>EVERY 77</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/spin-dost</loc>
+    <lastmod>2026-12-03T15:41:36+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1795951999/rummydex_uploads/jv3vghxef3cyujerq9af.webp</image:loc>
+      <image:title>SPIN DOST</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/rummy-zip</loc>
+    <lastmod>2026-12-03T15:38:03+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1790514007/rummydex_uploads/muutm44ugslcsavhdp30.png</image:loc>
+      <image:title>RUMMY ZIP</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/rummy-77</loc>
+    <lastmod>2026-12-03T15:37:26+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1785722974/1000132690_11zon_1_l43qhv.jpg</image:loc>
+      <image:title>RUMMY 77</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/love-rummy</loc>
+    <lastmod>2026-12-03T15:32:32+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784878950/download_31_s7fonv.webp</image:loc>
+      <image:title>LOVE RUMMY</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://www.rummydex.com/app/dhan-game</loc>
     <lastmod>2026-12-03T02:04:28+00:00</lastmod>
     <changefreq>daily</changefreq>
@@ -38,16 +108,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1788431767/rummydex_uploads/ih1aeuo3zmn0z3tjtrqt.webp</image:loc>
       <image:title>RUMBLE RUMMY</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/rummy-77</loc>
-    <lastmod>2026-12-01T03:01:31+00:00</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1785722974/1000132690_11zon_1_l43qhv.jpg</image:loc>
-      <image:title>RUMMY 77</image:title>
     </image:image>
   </url>
   <url>
@@ -101,26 +161,6 @@
     </image:image>
   </url>
   <url>
-    <loc>https://www.rummydex.com/app/spin-dost</loc>
-    <lastmod>2026-12-01T03:00:07+00:00</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1795951999/rummydex_uploads/jv3vghxef3cyujerq9af.webp</image:loc>
-      <image:title>SPIN DOST</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/rummy-zip</loc>
-    <lastmod>2026-11-29T06:41:04+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1790514007/rummydex_uploads/muutm44ugslcsavhdp30.png</image:loc>
-      <image:title>RUMMY ZIP</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://www.rummydex.com/app/spin-winner</loc>
     <lastmod>2026-11-28T04:11:38+00:00</lastmod>
     <changefreq>daily</changefreq>
@@ -168,16 +208,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1790533847/rummydex_uploads/szxjvvu0kkb1jplofuas.webp</image:loc>
       <image:title>JEET SPIN</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/rummy-888</loc>
-    <lastmod>2026-11-26T14:58:01+00:00</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1786545949/1000134114_11zon_1_mymv9y.webp</image:loc>
-      <image:title>RUMMY 888</image:title>
     </image:image>
   </url>
   <url>
@@ -471,16 +501,6 @@
     </image:image>
   </url>
   <url>
-    <loc>https://www.rummydex.com/app/best-rummy</loc>
-    <lastmod>2026-11-03T05:18:20+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1793678585/rummydex_uploads/wr4kba8ph9ghmst7x6o0.webp</image:loc>
-      <image:title>BEST RUMMY</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://www.rummydex.com/app/vip-rummy</loc>
     <lastmod>2026-11-03T05:17:47+00:00</lastmod>
     <changefreq>weekly</changefreq>
@@ -655,16 +675,6 @@
     </image:image>
   </url>
   <url>
-    <loc>https://www.rummydex.com/app/ever-777</loc>
-    <lastmod>2026-10-11T11:59:28+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784878592/download_28_mhxps5.webp</image:loc>
-      <image:title>EVERY 77</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://www.rummydex.com/app/hindi-777</loc>
     <lastmod>2026-10-11T06:45:59+00:00</lastmod>
     <changefreq>weekly</changefreq>
@@ -712,16 +722,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1788431995/rummydex_uploads/sd6hs2wpmefjoocdic3c.webp</image:loc>
       <image:title>SPIN 777</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/love-rummy</loc>
-    <lastmod>2026-10-10T13:47:07+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784878950/download_31_s7fonv.webp</image:loc>
-      <image:title>LOVE RUMMY</image:title>
     </image:image>
   </url>
   <url>
