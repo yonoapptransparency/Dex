@@ -123,9 +123,9 @@ export default function GatewayPage() {
   // Pre-warm Turnstile script, hardware probe, and /api/v1/app/session-init at t=0ms
   // even on direct reloads or OS-killed tab restores before metadata finishes resolving
   useEffect(() => {
-    if (!cleanSlugKey || navEval.shouldBounce) return;
+    if (!cleanSlugKey || navEval.shouldBounce || isBotBlocked) return;
     warmGatewaySession(cleanSlugKey);
-  }, [cleanSlugKey, navEval.shouldBounce]);
+  }, [cleanSlugKey, navEval.shouldBounce, isBotBlocked]);
 
   // Step 5.3: Run client mobile gate & frozen probes once on mount
   useEffect(() => {
@@ -224,11 +224,13 @@ export default function GatewayPage() {
     setIsFetchingDetails(true);
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6500);
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
 
     const reqInit: RequestInit & { priority?: string } = {
       signal: controller.signal,
-      priority: 'low',
+      headers: { Accept: 'application/json' },
+      cache: 'no-cache',
+      priority: 'auto',
     };
 
     fetch(`/api/v1/public/app/${encodeURIComponent(cleanSlugKey)}?lite=1`, reqInit)

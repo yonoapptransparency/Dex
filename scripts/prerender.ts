@@ -142,8 +142,29 @@ async function prerender() {
     // Build ultra-lean ~4 KB SPA shell (dist/index.spa.html) for dynamic no-store routes (/moreinfo/*, /safety*)
     // Preserves Vite's browser-cached immutable <link rel="stylesheet" href="/assets/index-*.css"> + 1.2 KB critical shell CSS
     // instead of re-sending ~220 KB of uncacheable inline CSS on every /moreinfo load/reload over slow mobile networks.
+    // Injects Turnstile preconnect/dns-prefetch and GatewayPage chunk modulepreload EXCLUSIVELY into index.spa.html
+    // (NEVER into index.html, template.html, or any indexable SEO page) to collapse cold-load waterfalls on /moreinfo/*.
+    let gatewayPreloadHint = '';
+    try {
+      const assetsDir = path.join(distPath, 'assets');
+      if (fs.existsSync(assetsDir)) {
+        const gatewayChunk = fs
+          .readdirSync(assetsDir)
+          .find((file) => /^GatewayPage-[^.]+\.js$/i.test(file));
+        if (gatewayChunk) {
+          gatewayPreloadHint = `\n    <link rel="modulepreload" crossorigin href="/assets/${gatewayChunk}" />`;
+        }
+      }
+    } catch (_) {}
+
+    const gatewayEarlyHints = [
+      '<link id="cf-turnstile-preconnect" rel="preconnect" href="https://challenges.cloudflare.com" crossorigin />',
+      '<link id="cf-turnstile-dns-prefetch" rel="dns-prefetch" href="https://challenges.cloudflare.com" />',
+      getCriticalCss(),
+    ].join('\n    ') + gatewayPreloadHint;
+
     let leanSpaTemplate = moveModuleTagsToHeadEnd(rawBuiltTemplate)
-      .replace('<!--__SEO_HEAD__-->', getCriticalCss())
+      .replace('<!--__SEO_HEAD__-->', gatewayEarlyHints)
       .replace(/<title[\s\S]*?<\/title>/gi, '<title></title>')
       .replace(/<meta\s+[^>]*property=["']og:title["'][^>]*\/?>/gi, '');
 

@@ -107,7 +107,8 @@ export default function NewsDetailPage() {
   const [copied, setCopied] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [remoteCheckDoneSlug, setRemoteCheckDoneSlug] = useState<string>('');
-  const syncAttemptedRef = useRef<Record<string, boolean>>({});
+  const syncAttemptedAtRef = useRef<Record<string, number>>({});
+  const NEWS_DETAIL_REVALIDATE_TTL_MS = 90_000;
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -141,72 +142,98 @@ export default function NewsDetailPage() {
     const slugKey = cleanSlug || '';
     if (!slugKey) return;
 
-    // 1. If news item already has complete rich content from SSR / initialData, bypass client fetch completely
-    if (hasFullBody) {
+    const lastSyncedAt = syncAttemptedAtRef.current[slugKey] || 0;
+    const isSyncFresh = lastSyncedAt > 0 && Date.now() - lastSyncedAt < NEWS_DETAIL_REVALIDATE_TTL_MS;
+
+    // 1. If news item was pre-rendered specifically for this SSR route (_isFullArticle) and is still fresh, skip fetch
+    if (newsItem && (newsItem as any)._isFullArticle && hasFullBody && isSyncFresh) {
       setRemoteCheckDoneSlug(slugKey);
       return;
     }
 
-    // 2. Check if fetchedNewsItem is already loaded for this slug
+    // 2. Check if fetchedNewsItem is already loaded for this slug within freshness TTL
     const fetchedSlug = fetchedNewsItem ? String(fetchedNewsItem.slug || fetchedNewsItem.id || '').toLowerCase().trim() : '';
-    if (fetchedNewsItem && fetchedSlug === slugKey && ((fetchedNewsItem.content || '').length > 250)) {
+    if (fetchedNewsItem && fetchedSlug === slugKey && ((fetchedNewsItem.content || '').length > 250) && isSyncFresh) {
       setRemoteCheckDoneSlug(slugKey);
       return;
     }
 
-    // 3. Instant 0ms memory fallback from static dataset (never overwrite a live API response)
-    let cancelled = false;
-    loadFullStaticDataset().then(dataset => {
-      if (cancelled || activeSlugRef.current !== slugKey) return;
-      const match = (dataset?.news || []).find((n: any) =>
-        (n.slug || '').toLowerCase().trim() === slugKey || (n.id || '').toLowerCase().trim() === slugKey
-      );
-      if (match && ((match.content || '').length > 250 || (match.description_html || '').length > 250)) {
-        setFetchedNewsItem((prev: any) => prev || match);
-        if (!newsItem?.content || newsItem.content.length < 250) {
-          updateNewsDetail?.(match);
-        }
-      }
-    }).catch(() => {});
-
-    // 4. Concurrently query public API for real-time Firestore updates
-    if (syncAttemptedRef.current[slugKey]) {
+    if (isSyncFresh && hasFullBody) {
       setRemoteCheckDoneSlug(slugKey);
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
 
-    syncAttemptedRef.current[slugKey] = true;
-    const controller = new AbortController();
-    setIsRefreshing(true);
-
-    fetch(`/api/v1/public/news/${encodeURIComponent(slugKey)}`, {
-      headers: { 'Accept': 'application/json' },
-      signal: controller.signal
-    })
-      .then(res => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then(data => {
+    let cancelled = false;
+    const fallbackToStaticDataset = () => {
+      loadFullStaticDataset().then(dataset => {
         if (cancelled || activeSlugRef.current !== slugKey) return;
-        const resolvedNews = data?.news || data?.newsItem;
-        if (data?.status === 'OK' && resolvedNews) {
-          setFetchedNewsItem(resolvedNews);
-          updateNewsDetail?.(resolvedNews);
-        } else if (!newsItem && refreshAll) {
-          refreshAll(true);
+        const match = (dataset?.news || []).find((n: any) =>
+          (n.slug || '').toLowerCase().trim() === slugKey || (n.id || '').toLowerCase().trim() === slugKey
+        );
+        if (match && ((match.content || '').length > 250 || (match.description_html || '').length > 250)) {
+          setFetchedNewsItem((prev: any) => prev || match);
+          if (!newsItem?.content || newsItem.content.length < 250) {
+            updateNewsDetail?.(match);
+          }
         }
-      })
+      }).catch(() => {});
+    };
+
+    syncAttemptedAtRef.current[slugKey] = Date.now();
+    let activeController: AbortController | null = null;
+    if (!hasFullBody) setIsRefreshing(true);
+
+    const fetchNewsDetailWithRetry = async () => {
+      const url = `/api/v1/public/news/${encodeURIComponent(slugKey)}`;
+      for (let attempt = 0; attempt <= 1; attempt++) {
+        if (cancelled || activeSlugRef.current !== slugKey) return;
+        const controller = new AbortController();
+        activeController = controller;
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        try {
+          const res = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            cache: 'no-cache',
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          if (res.status === 404) throw new Error('HTTP 404');
+          if (res.ok) {
+            const data = await res.json();
+            if (cancelled || activeSlugRef.current !== slugKey) return;
+            const resolvedNews = data?.news || data?.newsItem;
+            if (data?.status === 'OK' && resolvedNews) {
+              syncAttemptedAtRef.current[slugKey] = Date.now();
+              setFetchedNewsItem(resolvedNews);
+              updateNewsDetail?.(resolvedNews);
+              return;
+            }
+            fallbackToStaticDataset();
+            if (!newsItem && refreshAll) refreshAll(true);
+            return;
+          }
+          if (res.status < 500 || attempt >= 1 || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+        } catch (err: any) {
+          clearTimeout(timeoutId);
+          if (err?.message === 'HTTP 404' || cancelled || attempt >= 1 || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            throw err;
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+    };
+
+    fetchNewsDetailWithRetry()
       .catch(err => {
-        if (err?.name === 'AbortError') {
-          delete syncAttemptedRef.current[slugKey];
-          return;
-        }
-        delete syncAttemptedRef.current[slugKey];
+        delete syncAttemptedAtRef.current[slugKey];
+        if (err?.name === 'AbortError' || err?.message === 'HTTP 404') return;
         console.warn("News body fetch fallback notice:", err);
-        if (!cancelled && !newsItem && refreshAll) refreshAll(true);
+        if (!cancelled && activeSlugRef.current === slugKey) {
+          fallbackToStaticDataset();
+          if (!newsItem && refreshAll) refreshAll(true);
+        }
       })
       .finally(() => {
         if (!cancelled && activeSlugRef.current === slugKey) {
@@ -217,7 +244,7 @@ export default function NewsDetailPage() {
 
     return () => {
       cancelled = true;
-      controller.abort();
+      activeController?.abort();
     };
   }, [cleanSlug, hasFullBody]);
 

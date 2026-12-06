@@ -14,7 +14,7 @@ import { getCachedLiveAppStats, getCachedLiveReviews } from '../lib/communityFir
 import { mockApps as staticMockApps, loadFullStaticDataset } from '../lib/lightFallback';
 import { resolveAppSlug } from '../lib/slugResolver';
 import { isExplicitWidescreenOgUrl } from '../seo/utils';
-import { getPrefetchedApp, getInFlightAppFetch } from '../lib/preloadHelper';
+import { getPrefetchedApp, getInFlightAppFetch, isPrefetchedAppFresh } from '../lib/preloadHelper';
 import AppDetailsSkeleton from '../components/public/AppDetailsSkeleton';
 import AppHeader from '../components/public/AppHeader';
 import AppActionButtons from '../components/public/AppActionButtons';
@@ -173,7 +173,8 @@ export default function AppDetails() {
     };
   }, [slug, mockApps, fetchedApp]);
   
-  const syncAttemptedRef = useRef<Record<string, boolean>>({});
+  const syncAttemptedAtRef = useRef<Record<string, number>>({});
+  const APP_DETAIL_REVALIDATE_TTL_MS = 90_000;
   const shareToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [reviewsRefreshKey] = useState(0);
   const liveStats = useLiveAppStats(app?.id || '', app?.slug || '');
@@ -372,9 +373,11 @@ export default function AppDetails() {
       return;
     }
 
-    // 2. Check if fetchedApp is already loaded for this slug
+    // 2. Check if fetchedApp is already loaded for this slug within freshness TTL
+    const lastSyncedAt = syncAttemptedAtRef.current[slugKey] || 0;
+    const isSyncFresh = lastSyncedAt > 0 && Date.now() - lastSyncedAt < APP_DETAIL_REVALIDATE_TTL_MS;
     const fetchedSlug = fetchedApp ? String(fetchedApp.slug || fetchedApp.id || '').toLowerCase().trim() : '';
-    if (fetchedApp && (fetchedSlug === slugKey || resolveAppSlug(slugKey, [fetchedApp]))) {
+    if (fetchedApp && (fetchedSlug === slugKey || resolveAppSlug(slugKey, [fetchedApp])) && isSyncFresh) {
       setRemoteCheckDoneSlug(slugKey);
       return;
     }
@@ -382,10 +385,12 @@ export default function AppDetails() {
     const prefetched = getPrefetchedApp(slugKey);
     if (
       prefetched &&
+      isPrefetchedAppFresh(slugKey) &&
       (String(prefetched.slug || prefetched.id || '').toLowerCase().trim() === slugKey || resolveAppSlug(slugKey, [prefetched])) &&
       prefetched.description_html &&
       prefetched.description_html.trim().length > 10
     ) {
+      syncAttemptedAtRef.current[slugKey] = Date.now();
       setFetchedApp(prefetched);
       if (updateAppDetail) updateAppDetail(prefetched);
       setRemoteCheckDoneSlug(slugKey);
@@ -410,11 +415,12 @@ export default function AppDetails() {
     // 4. Reuse any hover/touchstart in-flight prefetch promise before spawning a new network request
     const existingInFlight = getInFlightAppFetch(slugKey);
     if (existingInFlight) {
-      setIsFetchingDetails(true);
+      if (!app) setIsFetchingDetails(true);
       existingInFlight
         .then(prefetchedApp => {
           if (cancelled || activeSlugRef.current !== slugKey) return;
           if (prefetchedApp) {
+            syncAttemptedAtRef.current[slugKey] = Date.now();
             if (updateAppDetail) updateAppDetail(prefetchedApp);
             setFetchedApp(prefetchedApp);
           } else {
@@ -437,43 +443,72 @@ export default function AppDetails() {
       };
     }
 
-    if (syncAttemptedRef.current[slugKey]) {
+    if (isSyncFresh) {
       setRemoteCheckDoneSlug(slugKey);
       return () => {
         cancelled = true;
       };
     }
 
-    syncAttemptedRef.current[slugKey] = true;
-    const controller = new AbortController();
-    setIsFetchingDetails(true);
+    syncAttemptedAtRef.current[slugKey] = Date.now();
+    let activeController: AbortController | null = null;
+    if (!app || !app.description_html) setIsFetchingDetails(true);
 
-    fetch(`/api/v1/public/app/${encodeURIComponent(slugKey)}`, { signal: controller.signal })
-      .then(res => {
-        if (res.ok) return res.json();
-        throw new Error(`HTTP ${res.status}`);
-      })
-      .then(data => {
+    const fetchAppDetailWithRetry = async () => {
+      const url = `/api/v1/public/app/${encodeURIComponent(slugKey)}`;
+      for (let attempt = 0; attempt <= 1; attempt++) {
         if (cancelled || activeSlugRef.current !== slugKey) return;
-        if (data?.status === 'OK' && data?.app) {
-          if (
-            Array.isArray(data.catalogApps) &&
-            data.catalogApps.length > 0 &&
-            mergeCatalogApps &&
-            (!Array.isArray(mockApps) || mockApps.length < data.catalogApps.length)
-          ) {
-            mergeCatalogApps(data.catalogApps);
+        const controller = new AbortController();
+        activeController = controller;
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        try {
+          const res = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            cache: 'no-cache',
+            signal: controller.signal,
+          });
+          clearTimeout(timeoutId);
+          if (res.status === 404) {
+            throw new Error('HTTP 404');
           }
-          if (updateAppDetail) updateAppDetail(data.app);
-          setFetchedApp(data.app);
-        } else {
-          fallbackToStaticDataset();
+          if (res.ok) {
+            const data = await res.json();
+            if (cancelled || activeSlugRef.current !== slugKey) return;
+            if (data?.status === 'OK' && data?.app) {
+              syncAttemptedAtRef.current[slugKey] = Date.now();
+              if (
+                Array.isArray(data.catalogApps) &&
+                data.catalogApps.length > 0 &&
+                mergeCatalogApps &&
+                (!Array.isArray(mockApps) || mockApps.length < data.catalogApps.length)
+              ) {
+                mergeCatalogApps(data.catalogApps);
+              }
+              if (updateAppDetail) updateAppDetail(data.app);
+              setFetchedApp(data.app);
+              return;
+            }
+            fallbackToStaticDataset();
+            return;
+          }
+          if (res.status < 500 || attempt >= 1 || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+        } catch (err: any) {
+          clearTimeout(timeoutId);
+          if (err?.message === 'HTTP 404' || cancelled || attempt >= 1 || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+            throw err;
+          }
         }
-      })
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+    };
+
+    fetchAppDetailWithRetry()
       .catch(err => {
         // Release lock on abort or transient network error so revisiting recovers cleanly
         if (err?.name === 'AbortError' || !cancelled) {
-          delete syncAttemptedRef.current[slugKey];
+          delete syncAttemptedAtRef.current[slugKey];
         }
         if (err?.name !== 'AbortError' && err?.message !== 'HTTP 404' && !cancelled && activeSlugRef.current === slugKey) {
           fallbackToStaticDataset();
@@ -488,7 +523,7 @@ export default function AppDetails() {
 
     return () => {
       cancelled = true;
-      controller.abort();
+      activeController?.abort();
     };
   }, [slug, fetchedApp, app, mockApps, updateAppDetail, mergeCatalogApps]);
 
