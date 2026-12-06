@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
+    <loc>https://www.rummydex.com/app/ever-777</loc>
+    <lastmod>2026-12-06T07:40:11+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784878592/download_28_mhxps5.webp</image:loc>
+      <image:title>EVERY 77</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://www.rummydex.com/app/yn-777</loc>
     <lastmod>2026-12-06T07:36:13+00:00</lastmod>
     <changefreq>daily</changefreq>
@@ -132,16 +142,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1793678585/rummydex_uploads/wr4kba8ph9ghmst7x6o0.webp</image:loc>
       <image:title>BEST RUMMY</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/ever-777</loc>
-    <lastmod>2026-12-03T15:43:11+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784878592/download_28_mhxps5.webp</image:loc>
-      <image:title>EVERY 77</image:title>
     </image:image>
   </url>
   <url>
