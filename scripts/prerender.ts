@@ -91,7 +91,8 @@ async function syncStaticDataAndSitemaps() {
     const edgeManifest = buildEdgeRouteManifest({
       apps: publicApps,
       news: publicNews,
-      videos: data.videos || []
+      videos: data.videos || [],
+      settings: publicSettings
     });
     const manifestPath = path.join(process.cwd(), 'src/lib/edgeRouteManifest.json');
     fs.writeFileSync(manifestPath, JSON.stringify(edgeManifest), 'utf8');
@@ -268,7 +269,7 @@ async function prerender() {
     await generateRoute('/categories');
     await generateRoute('/new-apps');
 
-    const canonicalCategories = extractCanonicalCategories(data.apps || []);
+    const canonicalCategories = extractCanonicalCategories(data.apps || [], data.settings?.categories);
     for (const cat of canonicalCategories) {
       await generateRoute(`/category/${cat.slug}`);
     }

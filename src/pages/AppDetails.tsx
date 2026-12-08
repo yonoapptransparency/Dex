@@ -356,17 +356,27 @@ export default function AppDetails() {
     }
   }, [app, slug, navigate]);
 
+  const latestAppRef = useRef<any>(app);
+  latestAppRef.current = app;
+  const latestFetchedAppRef = useRef<any>(fetchedApp);
+  latestFetchedAppRef.current = fetchedApp;
+  const latestMockAppsRef = useRef<any[]>(mockApps);
+  latestMockAppsRef.current = mockApps;
+
   useEffect(() => {
     const slugKey = slug?.toLowerCase().trim() || '';
     if (!slugKey) return;
 
+    const currentApp = latestAppRef.current;
+    const currentFetchedApp = latestFetchedAppRef.current;
+
     // 1. Check if app was pre-rendered specifically for this SSR route (_isFullApp)
     const isFullPreRenderedApp = Boolean(
-      app &&
-      !(app as any)._isTrimmed &&
-      (app as any)._isFullApp &&
-      app.description_html &&
-      app.description_html.trim().length > 15
+      currentApp &&
+      !(currentApp as any)._isTrimmed &&
+      (currentApp as any)._isFullApp &&
+      currentApp.description_html &&
+      currentApp.description_html.trim().length > 15
     );
     if (isFullPreRenderedApp) {
       setRemoteCheckDoneSlug(slugKey);
@@ -376,8 +386,8 @@ export default function AppDetails() {
     // 2. Check if fetchedApp is already loaded for this slug within freshness TTL
     const lastSyncedAt = syncAttemptedAtRef.current[slugKey] || 0;
     const isSyncFresh = lastSyncedAt > 0 && Date.now() - lastSyncedAt < APP_DETAIL_REVALIDATE_TTL_MS;
-    const fetchedSlug = fetchedApp ? String(fetchedApp.slug || fetchedApp.id || '').toLowerCase().trim() : '';
-    if (fetchedApp && (fetchedSlug === slugKey || resolveAppSlug(slugKey, [fetchedApp])) && isSyncFresh) {
+    const fetchedSlug = currentFetchedApp ? String(currentFetchedApp.slug || currentFetchedApp.id || '').toLowerCase().trim() : '';
+    if (currentFetchedApp && (fetchedSlug === slugKey || resolveAppSlug(slugKey, [currentFetchedApp])) && isSyncFresh) {
       setRemoteCheckDoneSlug(slugKey);
       return;
     }
@@ -405,7 +415,8 @@ export default function AppDetails() {
         const match = resolveAppSlug(slugKey, dataset?.apps || []);
         if (match && match.description_html && match.description_html.trim().length > 10) {
           setFetchedApp(prev => prev || match);
-          if (updateAppDetail && (!app?.description_html || app.description_html.trim().length < 15)) {
+          const liveApp = latestAppRef.current;
+          if (updateAppDetail && (!liveApp?.description_html || liveApp.description_html.trim().length < 15)) {
             updateAppDetail(match);
           }
         }
@@ -415,7 +426,7 @@ export default function AppDetails() {
     // 4. Reuse any hover/touchstart in-flight prefetch promise before spawning a new network request
     const existingInFlight = getInFlightAppFetch(slugKey);
     if (existingInFlight) {
-      if (!app) setIsFetchingDetails(true);
+      if (!currentApp) setIsFetchingDetails(true);
       existingInFlight
         .then(prefetchedApp => {
           if (cancelled || activeSlugRef.current !== slugKey) return;
@@ -452,7 +463,7 @@ export default function AppDetails() {
 
     syncAttemptedAtRef.current[slugKey] = Date.now();
     let activeController: AbortController | null = null;
-    if (!app || !app.description_html) setIsFetchingDetails(true);
+    if (!currentApp || !currentApp.description_html) setIsFetchingDetails(true);
 
     const fetchAppDetailWithRetry = async () => {
       const url = `/api/v1/public/app/${encodeURIComponent(slugKey)}`;
@@ -476,11 +487,12 @@ export default function AppDetails() {
             if (cancelled || activeSlugRef.current !== slugKey) return;
             if (data?.status === 'OK' && data?.app) {
               syncAttemptedAtRef.current[slugKey] = Date.now();
+              const currentCatalog = latestMockAppsRef.current;
               if (
                 Array.isArray(data.catalogApps) &&
                 data.catalogApps.length > 0 &&
                 mergeCatalogApps &&
-                (!Array.isArray(mockApps) || mockApps.length < data.catalogApps.length)
+                (!Array.isArray(currentCatalog) || currentCatalog.length < data.catalogApps.length)
               ) {
                 mergeCatalogApps(data.catalogApps);
               }
@@ -525,7 +537,7 @@ export default function AppDetails() {
       cancelled = true;
       activeController?.abort();
     };
-  }, [slug, fetchedApp, app, mockApps, updateAppDetail, mergeCatalogApps]);
+  }, [slug, updateAppDetail, mergeCatalogApps]);
 
   const cleanSlugKey = slug?.toLowerCase().trim() || '';
   if (!app && (loading || isFetchingDetails || (cleanSlugKey && remoteCheckDoneSlug !== cleanSlugKey))) {

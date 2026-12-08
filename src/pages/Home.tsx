@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useLayoutEffect, useMemo, useDeferredValue, useRef } from 'react';
 import { useSearchParams, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
+import { ArrowLeft, ChevronRight, ArrowDown, ArrowUp } from 'lucide-react';
 import { useData } from '../contexts/DataContextPublic';
 import Meta from '../components/Meta';
 import { FeaturedBanner, PlayStoreTabs, TopChartItem, AppListItem } from '../components/PlayStoreUI';
@@ -14,33 +15,84 @@ import HomeFilterBar from '../components/public/HomeFilterBar';
 import HomeFaqSection from '../components/public/HomeFaqSection';
 import HomeCategoryGrid from '../components/public/home/HomeCategoryGrid';
 import HomeSearchResults from '../components/public/home/HomeSearchResults';
+import { safeHtml } from '../lib/safeHtmlPublic';
+import {
+  HOME_MAX_APPS,
+  normalizeCategorySlug,
+  getCategorySeo,
+  buildCategoryTitle,
+  buildCategoryDescription,
+  buildCategoryHeading,
+  formatCategoryExplanationHtml,
+  getCategorySummaryList,
+  resolveCategoryLabel,
+  matchesCategoryFilter,
+} from '../lib/categorySeo';
 
 const ITEMS_PER_PAGE = 24;
-const STORAGE_KEY = 'home_feed_state';
+const STORAGE_KEY = 'home_feed_state_v2';
 const DEFAULT_KNOWN_CATEGORIES = ['All Apps', 'Rummy Apps', 'Yono Apps', 'Teen Patti', 'Casino', 'Slot Games', 'Arcade', 'Board', 'Casual'];
+
+interface SavedFeedEntry {
+  visibleCount: number;
+  scrollY: number;
+  activeTab: string;
+}
+
+function readSavedFeedState(pathnameKey: string): SavedFeedEntry | null {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, SavedFeedEntry>;
+    const entry = map?.[pathnameKey];
+    if (entry && typeof entry.visibleCount === 'number' && entry.visibleCount > 0) {
+      return entry;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function writeSavedFeedState(pathnameKey: string, entry: SavedFeedEntry): void {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const map: Record<string, SavedFeedEntry> = raw ? JSON.parse(raw) : {};
+    map[pathnameKey] = entry;
+    const keys = Object.keys(map);
+    if (keys.length > 12) {
+      delete map[keys[0]];
+    }
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+  } catch (_) {}
+}
+
+function clearSavedFeedState(pathnameKey: string): void {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const map = JSON.parse(raw) as Record<string, SavedFeedEntry>;
+    if (map && pathnameKey in map) {
+      delete map[pathnameKey];
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    }
+  } catch (_) {}
+}
 
 function resolveActiveTabFromRoute(
   pathname: string,
   tabParam: string | null,
   categoryParam?: string,
-  configuredCategories?: string[]
+  configuredCategories?: string[],
+  apps?: Array<{ category?: string }>
 ): string {
   const pathLower = pathname.toLowerCase().replace(/\/+$/, '') || '/';
   if (tabParam) return tabParam;
   if (pathLower === '/categories') return 'Categories';
   if (pathLower === '/new-apps') return 'All Apps';
   if (categoryParam) {
-    const rawCat = categoryParam.toLowerCase().replace(/[-_]+/g, ' ').trim();
     const allKnownCats = (configuredCategories && configuredCategories.length > 0)
       ? configuredCategories
       : DEFAULT_KNOWN_CATEGORIES;
-    const matched = allKnownCats.find(c =>
-      c.toLowerCase().trim() === rawCat ||
-      c.toLowerCase().replace(/[^a-z0-9]+/g, '') === rawCat.replace(/[^a-z0-9]+/g, '') ||
-      rawCat.includes(c.toLowerCase().trim())
-    );
-    if (matched) return matched;
-    return rawCat.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    return resolveCategoryLabel(categoryParam, allKnownCats, apps);
   }
   return 'All Apps';
 }
@@ -53,9 +105,10 @@ export default function Home() {
   const location = useLocation();
   const navType = useNavigationType();
 
+  const cleanPathKey = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
   const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
   const [activeTab, setActiveTab] = useState<string>(() =>
-    resolveActiveTabFromRoute(location.pathname, searchParams.get('tab'), categoryParam, mockSettings?.categories)
+    resolveActiveTabFromRoute(location.pathname, searchParams.get('tab'), categoryParam, mockSettings?.categories, mockApps)
   );
   const [ratingFilter, setRatingFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<string>('default');
@@ -63,22 +116,16 @@ export default function Home() {
   const pageFromUrl = parseInt(searchParams.get('page') || '1', 10) || 1;
   const [visibleCount, setVisibleCount] = useState<number>(() => {
     if (navType === 'POP') {
-      try {
-        const saved = sessionStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && typeof parsed.visibleCount === 'number' && parsed.visibleCount > 0) {
-            return parsed.visibleCount;
-          }
-        }
-      } catch (e) {
-        // Fallback
+      const saved = readSavedFeedState(cleanPathKey);
+      if (saved && saved.visibleCount > 0) {
+        return saved.visibleCount;
       }
     }
     return Math.max(ITEMS_PER_PAGE, pageFromUrl * ITEMS_PER_PAGE);
   });
 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const skipNextFilterResetRef = useRef<boolean>(false);
 
   const deferredSearchTerm = useDeferredValue(searchTerm);
   const deferredRatingFilter = useDeferredValue(ratingFilter);
@@ -86,67 +133,54 @@ export default function Home() {
 
   useLayoutEffect(() => {
     if (navType === 'POP') {
-      try {
-        const saved = sessionStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && typeof parsed.scrollY === 'number' && parsed.scrollY > 0) {
-            window.scrollTo({ top: parsed.scrollY, behavior: 'instant' });
-            return;
-          }
+      const saved = readSavedFeedState(cleanPathKey);
+      if (saved) {
+        if (saved.visibleCount > ITEMS_PER_PAGE) {
+          skipNextFilterResetRef.current = true;
+          setVisibleCount((prev) => Math.max(prev, saved.visibleCount));
         }
-      } catch (e) {
-        // Ignore
+        if (typeof saved.scrollY === 'number' && saved.scrollY > 0) {
+          window.scrollTo({ top: saved.scrollY, behavior: 'instant' });
+          return;
+        }
       }
     } else {
-      try {
-        sessionStorage.removeItem(STORAGE_KEY);
-      } catch (e) {
-        // Ignore
-      }
+      clearSavedFeedState(cleanPathKey);
       if (!location.hash && window.scrollY > 0) {
         window.scrollTo(0, 0);
       }
     }
-  }, [navType, location.pathname, location.hash]);
+  }, [navType, cleanPathKey, location.hash]);
 
-  const feedStateRef = useRef({ visibleCount, activeTab });
+  const feedStateRef = useRef({ visibleCount, activeTab, pathnameKey: cleanPathKey });
   const isFirstPersistRef = useRef(true);
   useEffect(() => {
-    feedStateRef.current = { visibleCount, activeTab };
+    feedStateRef.current = { visibleCount, activeTab, pathnameKey: cleanPathKey };
     if (isFirstPersistRef.current) {
       isFirstPersistRef.current = false;
       return;
     }
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
-        visibleCount,
-        scrollY: window.scrollY,
-        activeTab
-      }));
-    } catch (e) {
-      // Ignore
-    }
-  }, [visibleCount, activeTab]);
+    writeSavedFeedState(cleanPathKey, {
+      visibleCount,
+      scrollY: window.scrollY,
+      activeTab
+    });
+  }, [visibleCount, activeTab, cleanPathKey]);
 
   useEffect(() => {
     let scrollDebounceTimer: any = null;
 
     const saveFeedState = () => {
-      try {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
-          visibleCount: feedStateRef.current.visibleCount,
-          scrollY: window.scrollY,
-          activeTab: feedStateRef.current.activeTab
-        }));
-      } catch (e) {
-        // Ignore
-      }
+      writeSavedFeedState(feedStateRef.current.pathnameKey, {
+        visibleCount: feedStateRef.current.visibleCount,
+        scrollY: window.scrollY,
+        activeTab: feedStateRef.current.activeTab
+      });
     };
 
     const handleScroll = () => {
       if (scrollDebounceTimer) clearTimeout(scrollDebounceTimer);
-      scrollDebounceTimer = setTimeout(saveFeedState, 300);
+      scrollDebounceTimer = setTimeout(saveFeedState, 250);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -177,16 +211,24 @@ export default function Home() {
         location.pathname,
         searchParams.get('tab'),
         categoryParam,
-        mockSettings?.categories
+        mockSettings?.categories,
+        mockApps
       );
+      if (navType === 'POP' && readSavedFeedState(cleanPathKey)) {
+        skipNextFilterResetRef.current = true;
+      }
       setActiveTab(prev => (prev === nextTab ? prev : nextTab));
     }
-  }, [searchParams, categoryParam, location.pathname, mockSettings?.categories]);
+  }, [searchParams, categoryParam, location.pathname, cleanPathKey, navType, mockSettings?.categories, mockApps]);
 
   const isInitialFilterMount = useRef(true);
   useEffect(() => {
     if (isInitialFilterMount.current) {
       isInitialFilterMount.current = false;
+      return;
+    }
+    if (skipNextFilterResetRef.current) {
+      skipNextFilterResetRef.current = false;
       return;
     }
     setVisibleCount(ITEMS_PER_PAGE);
@@ -322,13 +364,20 @@ export default function Home() {
       const newOnly = filteredApps.filter(app => Boolean(app.is_new || app.is_hot));
       return newOnly.length > 0 ? newOnly : filteredApps.slice(0, 24);
     }
-    if (isHomeTab) return filteredApps;
+    if (isHomeTab) return filteredApps.slice(0, HOME_MAX_APPS);
     if (activeTabLower === 'top charts' || activeTabLower === 'categories' || isCategoriesIndexRoute) return filteredApps;
-    return filteredApps.filter(app => {
-      const appCategories = app.category ? app.category.toLowerCase().split(',').map(c => c.trim()) : [];
-      return appCategories.some(cat => cat === activeTabLower || cat.includes(activeTabLower) || activeTabLower.includes(cat));
-    });
-  }, [filteredApps, deferredSearchTerm, isNewAppsRoute, isHomeTab, activeTabLower, isCategoriesIndexRoute]);
+    return filteredApps.filter(app => matchesCategoryFilter(app.category, categoryParam || activeTab));
+  }, [filteredApps, deferredSearchTerm, isNewAppsRoute, isHomeTab, activeTabLower, isCategoriesIndexRoute, categoryParam, activeTab]);
+
+  const homeOverflowCount = useMemo(() => {
+    if (!isHomeTab || deferredSearchTerm) return 0;
+    return Math.max(0, filteredApps.length - HOME_MAX_APPS);
+  }, [isHomeTab, deferredSearchTerm, filteredApps.length]);
+
+  const categorySummaries = useMemo(() => {
+    if (homeOverflowCount <= 0) return [];
+    return getCategorySummaryList(filteredApps, mockSettings.categories);
+  }, [homeOverflowCount, filteredApps, mockSettings.categories]);
 
   const hasMore = visibleCount < tabFilteredApps.length;
 
@@ -338,18 +387,7 @@ export default function Home() {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
-          setVisibleCount((prev) => {
-            const nextCount = Math.min(prev + ITEMS_PER_PAGE, tabFilteredApps.length);
-            const nextPage = Math.ceil(nextCount / ITEMS_PER_PAGE);
-            try {
-              if (typeof window !== 'undefined' && window.scrollY > 50) {
-                const url = new URL(window.location.href);
-                url.searchParams.set('page', String(nextPage));
-                window.history.replaceState(null, '', url.toString());
-              }
-            } catch (_) {}
-            return nextCount;
-          });
+          setVisibleCount((prev) => Math.min(prev + ITEMS_PER_PAGE, tabFilteredApps.length));
         }
       },
       { rootMargin: '0px 0px 300px 0px', threshold: 0 }
@@ -362,12 +400,43 @@ export default function Home() {
   const bannerItems = mockSettings.banners || [];
   const siteTitleLabel = mockSettings.site_title || 'RummyDex';
 
+  const activeCategorySeo = useMemo(() => {
+    if (!categoryParam) return null;
+    return getCategorySeo(mockSettings, categoryParam) || getCategorySeo(mockSettings, activeTab);
+  }, [mockSettings, categoryParam, activeTab]);
+
+  const activeCategoryExplanationHtml = useMemo(() => {
+    if (!activeCategorySeo?.explanation) return '';
+    return safeHtml(formatCategoryExplanationHtml(activeCategorySeo.explanation));
+  }, [activeCategorySeo]);
+
+  const categoryAvgRating = useMemo(() => {
+    if (!categoryParam || tabFilteredApps.length === 0) return '';
+    const ratings = tabFilteredApps
+      .map((a) => (typeof a.rating === 'number' ? a.rating : parseFloat(a.rating)))
+      .filter((n) => Number.isFinite(n) && n > 0 && n <= 5);
+    if (ratings.length === 0) return '';
+    const avg = ratings.reduce((sum, n) => sum + n, 0) / ratings.length;
+    return avg.toFixed(1);
+  }, [categoryParam, tabFilteredApps]);
+
+  const allCategorySummaries = useMemo(() => {
+    if (!categoryParam && !isCategoriesIndexRoute) return [];
+    return getCategorySummaryList(mockApps, mockSettings.categories);
+  }, [categoryParam, isCategoriesIndexRoute, mockApps, mockSettings.categories]);
+
+  const siblingCategories = useMemo(() => {
+    if (!categoryParam) return [];
+    const currentSlug = normalizeCategorySlug(categoryParam || activeTab);
+    return allCategorySummaries.filter((cat) => cat.slug !== currentSlug);
+  }, [categoryParam, activeTab, allCategorySummaries]);
+
   const resolvedTitle = isNewAppsRoute
     ? ((mockSettings as any).new_apps_meta_title || 'New Apps & Latest Releases')
     : isCategoriesIndexRoute
     ? ((mockSettings as any).categories_meta_title || 'App Categories & Genres')
     : categoryParam
-    ? `${activeTab} - Download & Reviews`
+    ? buildCategoryTitle(activeTab, activeCategorySeo)
     : (mockSettings.seo_title || mockSettings.site_title);
 
   const resolvedDescription = isNewAppsRoute
@@ -375,8 +444,12 @@ export default function Home() {
     : isCategoriesIndexRoute
     ? ((mockSettings as any).categories_meta_description || `Browse all gaming and entertainment application categories.`)
     : categoryParam
-    ? `Explore top ${activeTab}, verified reviews, download ratings, and bonus updates.`
+    ? buildCategoryDescription(activeTab, activeCategorySeo)
     : (mockSettings.seo_description || mockSettings.meta_description);
+
+  const resolvedKeywords = categoryParam && activeCategorySeo?.seo_keywords
+    ? activeCategorySeo.seo_keywords
+    : mockSettings.seo_keywords;
 
   const resolvedCanonical = isNewAppsRoute
     ? 'https://www.rummydex.com/new-apps'
@@ -388,6 +461,25 @@ export default function Home() {
 
   const collectionSchema = useMemo(() => {
     if (isPureHomeRoute) return undefined;
+    const itemListEntries = isCategoriesIndexRoute
+      ? getCategorySummaryList(mockApps, mockSettings.categories).map((cat, idx) => {
+          const catSeo = getCategorySeo(mockSettings, cat.slug);
+          return {
+            "@type": "ListItem",
+            "position": idx + 1,
+            "name": cat.name,
+            "url": `https://www.rummydex.com/category/${cat.slug}`,
+            "description": catSeo?.meta_description || `Browse ${cat.name} applications and reviews`,
+          };
+        })
+      : tabFilteredApps.slice(0, 20).map((app, idx) => ({
+          "@type": "ListItem",
+          "position": idx + 1,
+          "name": app.name,
+          "url": `https://www.rummydex.com/app/${app.slug || app.id}`,
+          ...(app.icon_url ? { "image": app.icon_url } : {}),
+        }));
+
     return {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
@@ -402,9 +494,16 @@ export default function Home() {
         "@id": "https://www.rummydex.com/#website",
         "name": siteTitleLabel,
         "url": "https://www.rummydex.com"
-      }
+      },
+      ...(itemListEntries.length > 0 ? {
+        "mainEntity": {
+          "@type": "ItemList",
+          "numberOfItems": itemListEntries.length,
+          "itemListElement": itemListEntries
+        }
+      } : {})
     };
-  }, [isPureHomeRoute, resolvedCanonical, resolvedTitle, resolvedDescription, siteTitleLabel]);
+  }, [isPureHomeRoute, isCategoriesIndexRoute, mockApps, mockSettings, tabFilteredApps, resolvedCanonical, resolvedTitle, resolvedDescription, siteTitleLabel]);
 
   const collectionBreadcrumbSchema = useMemo(() => {
     if (isPureHomeRoute) return undefined;
@@ -431,7 +530,7 @@ export default function Home() {
       <Meta 
         title={resolvedTitle}
         description={resolvedDescription}
-        keywords={mockSettings.seo_keywords}
+        keywords={resolvedKeywords}
         canonical={resolvedCanonical}
         schema={collectionSchema}
         breadcrumbSchema={collectionBreadcrumbSchema}
@@ -441,37 +540,112 @@ export default function Home() {
       )}
 
       {!isPureHomeRoute && !deferredSearchTerm && (
-        <div className="pt-2 pb-3 px-1">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-2">
-            <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }} className="hover:text-blue-600 transition-colors">Home</a>
-            <span>/</span>
-            {categoryParam ? (
-              <>
-                <a href="/categories" onClick={(e) => { e.preventDefault(); navigate('/categories'); }} className="hover:text-blue-600 transition-colors">Categories</a>
-                <span>/</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">{activeTab}</span>
-              </>
-            ) : (
-              <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                {isNewAppsRoute ? 'New Apps' : 'Categories'}
+        <section aria-label="Collection Header" className="pt-1 pb-3 mb-2 border-b border-zinc-200/70 dark:border-white/[0.08] px-0.5 sm:px-1">
+          <div className="flex items-center justify-between gap-2 mb-2.5">
+            <a
+              href="/"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                  e.preventDefault();
+                  setActiveTab('All Apps');
+                  navigate('/');
+                }
+              }}
+              className="inline-flex items-center gap-1.5 min-h-[38px] pr-2 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors group no-underline whitespace-nowrap shrink-0"
+            >
+              <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-50 dark:bg-blue-900/25 flex items-center justify-center group-hover:-translate-x-0.5 transition-transform">
+                <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
-            )}
-          </nav>
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+              <span>Back to Home</span>
+            </a>
+
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 min-w-0">
+              {categoryParam ? (
+                <>
+                  <a
+                    href="/categories"
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                        e.preventDefault();
+                        setActiveTab('Categories');
+                        navigate('/categories');
+                      }
+                    }}
+                    className="inline-flex items-center gap-0.5 min-h-[34px] px-1.5 text-zinc-600 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors no-underline whitespace-nowrap shrink-0"
+                  >
+                    <span>All Categories</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
+                  </a>
+                </>
+              ) : (
+                <span className="font-medium text-zinc-500 dark:text-zinc-400 truncate">
+                  {isNewAppsRoute ? 'Home / New Apps' : 'Home / Categories'}
+                </span>
+              )}
+            </nav>
+          </div>
+
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white leading-tight [text-wrap:balance]">
             {isNewAppsRoute
               ? 'Newly Added & Updated Applications'
               : isCategoriesIndexRoute
               ? 'Application Categories'
-              : `${activeTab} Apps & Reviews`}
+              : buildCategoryHeading(activeTab, activeCategorySeo)}
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+            {categoryParam ? (
+              <>
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                  {tabFilteredApps.length} verified {tabFilteredApps.length === 1 ? 'app' : 'apps'}
+                </span>
+                {categoryAvgRating && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{categoryAvgRating}★ avg rating</span>
+                  </>
+                )}
+                {activeCategoryExplanationHtml && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <a
+                      href="#category-overview"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        const el = document.getElementById('category-overview');
+                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }}
+                      className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline no-underline"
+                    >
+                      <span>Category guide</span>
+                      <ArrowDown className="w-3 h-3" />
+                    </a>
+                  </>
+                )}
+              </>
+            ) : isCategoriesIndexRoute ? (
+              <>
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                  {allCategorySummaries.length} {allCategorySummaries.length === 1 ? 'category' : 'categories'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{mockApps.length} total apps</span>
+              </>
+            ) : (
+              <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                {tabFilteredApps.length} latest {tabFilteredApps.length === 1 ? 'release' : 'releases'}
+              </span>
+            )}
+          </div>
+
+          <p className="text-[13px] sm:text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed mt-1.5 max-w-3xl">
             {isNewAppsRoute
               ? `Discover the latest verified card, arcade, and gaming applications added to ${siteTitleLabel}.`
               : isCategoriesIndexRoute
               ? `Browse apps by game genre and category on ${siteTitleLabel}.`
-              : `Explore all ${tabFilteredApps.length} verified ${activeTab} applications, ratings, download specifications, and reviews on ${siteTitleLabel}.`}
+              : (activeCategorySeo?.meta_description || `Explore all ${tabFilteredApps.length} verified ${activeTab} applications, ratings, download specifications, and reviews on ${siteTitleLabel}.`)}
           </p>
-        </div>
+        </section>
       )}
 
       {isPureHomeRoute && !deferredSearchTerm && activeTab.toLowerCase() !== 'categories' && activeTab.toLowerCase() !== 'top charts' && (
@@ -479,7 +653,7 @@ export default function Home() {
       )}
 
       {isPureHomeRoute && !deferredSearchTerm && isHomeTab && (
-        <NewAdditions loading={false} apps={filteredApps} hasBanner={bannerItems.length > 0} />
+        <NewAdditions loading={false} apps={tabFilteredApps} hasBanner={bannerItems.length > 0} />
       )}
 
       <PlayStoreTabs activeTab={activeTab} onTabChange={setActiveTab} hideOnSearch={!!deferredSearchTerm} />
@@ -492,6 +666,7 @@ export default function Home() {
         searchTerm={deferredSearchTerm}
         activeTab={isNewAppsRoute ? 'New Apps' : activeTab}
         totalCount={deferredSearchTerm ? filteredApps.length : tabFilteredApps.length}
+        hideHeading={!isPureHomeRoute && !deferredSearchTerm}
       />
 
       <HomeSearchResults 
@@ -523,7 +698,7 @@ export default function Home() {
       {!deferredSearchTerm && isHomeTab && (
         <div className="px-0 sm:px-1">
           <div className="space-y-2">
-            {filteredApps.slice(0, visibleCount).map((app, index) => (
+            {tabFilteredApps.slice(0, visibleCount).map((app, index) => (
               <AppListItem key={`${app.id}-${index}`} app={app} index={index + 1} hasBanner={bannerItems.length > 0} />
             ))}
           </div>
@@ -531,7 +706,7 @@ export default function Home() {
       )}
 
       {(activeTab.toLowerCase() === 'categories' || isCategoriesIndexRoute) && !deferredSearchTerm && (
-        <HomeCategoryGrid categories={mockSettings.categories || []} apps={mockApps} setActiveTab={setActiveTab} />
+        <HomeCategoryGrid categories={mockSettings.categories || []} apps={mockApps} settings={mockSettings} setActiveTab={setActiveTab} />
       )}
 
       {(() => {
@@ -571,6 +746,59 @@ export default function Home() {
         </div>
       )}
 
+      {isPureHomeRoute && !deferredSearchTerm && isHomeTab && homeOverflowCount > 0 && (
+        <nav aria-label="Explore more apps by category" className="mt-6 px-2 max-w-5xl mx-auto">
+          <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/80 dark:bg-zinc-900/60 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
+                  Explore More Apps by Category
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                  Top {HOME_MAX_APPS} apps are shown on Home. Browse all {filteredApps.length} apps across categories.
+                </p>
+              </div>
+              <a
+                href="/categories"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    setActiveTab('Categories');
+                    navigate('/categories');
+                  }
+                }}
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline no-underline shrink-0"
+              >
+                View All Categories &rarr;
+              </a>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {categorySummaries.map((cat) => (
+                <a
+                  key={`home-overflow-${cat.slug}`}
+                  href={`/category/${encodeURIComponent(cat.slug)}`}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      setActiveTab(cat.name);
+                      navigate(`/category/${encodeURIComponent(cat.slug)}`);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-white/10 hover:border-blue-500/40 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 no-underline transition-colors"
+                >
+                  <span>{cat.name}</span>
+                  {cat.count > 0 && (
+                    <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">
+                      ({cat.count})
+                    </span>
+                  )}
+                </a>
+              ))}
+            </div>
+          </div>
+        </nav>
+      )}
+
       {isPureHomeRoute && !deferredSearchTerm && isHomeTab && hasMore && (
         <nav aria-label="Complete Application Directory" data-nosnippet className="mt-8 pt-6 border-t border-black/5 dark:border-white/5 px-2 max-w-5xl mx-auto">
           <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-3">
@@ -595,6 +823,78 @@ export default function Home() {
                 </a>
               );
             })}
+          </div>
+        </nav>
+      )}
+
+      {categoryParam && !deferredSearchTerm && activeCategoryExplanationHtml && (
+        <section id="category-overview" aria-label={`${activeTab} Overview`} className="mt-8 mb-6 px-0.5 sm:px-1 max-w-5xl mx-auto text-left select-text scroll-mt-24">
+          <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-[#080c18]/80 p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-3 pb-3 mb-3 border-b border-zinc-200/70 dark:border-white/[0.07]">
+              <h2 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-white tracking-tight">
+                About {activeTab}
+              </h2>
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Top</span>
+                <ArrowUp className="w-3 h-3" />
+              </button>
+            </div>
+            <div
+              className="prose prose-zinc dark:prose-invert prose-sm max-w-none text-[13.5px] sm:text-sm text-zinc-600 dark:text-zinc-300 leading-7 break-words"
+              dangerouslySetInnerHTML={{ __html: activeCategoryExplanationHtml }}
+            />
+          </div>
+        </section>
+      )}
+
+      {categoryParam && !deferredSearchTerm && siblingCategories.length > 0 && (
+        <nav aria-label="Browse Other Categories" className="mt-6 mb-4 px-0.5 sm:px-1 max-w-5xl mx-auto text-left">
+          <div className="pt-5 border-t border-zinc-200/70 dark:border-white/[0.08]">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-100">
+                Explore Other Categories
+              </h2>
+              <a
+                href="/categories"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                    e.preventDefault();
+                    setActiveTab('Categories');
+                    navigate('/categories');
+                  }
+                }}
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline no-underline whitespace-nowrap shrink-0"
+              >
+                All Categories &rarr;
+              </a>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {siblingCategories.map((cat) => (
+                <a
+                  key={`sibling-cat-${cat.slug}`}
+                  href={`/category/${encodeURIComponent(cat.slug)}`}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+                      e.preventDefault();
+                      setActiveTab(cat.name);
+                      navigate(`/category/${encodeURIComponent(cat.slug)}`);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/10 hover:border-blue-500/40 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400 no-underline transition-colors"
+                >
+                  <span>{cat.name}</span>
+                  {cat.count > 0 && (
+                    <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 tabular-nums">
+                      ({cat.count})
+                    </span>
+                  )}
+                </a>
+              ))}
+            </div>
           </div>
         </nav>
       )}

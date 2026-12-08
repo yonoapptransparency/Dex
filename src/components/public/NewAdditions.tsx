@@ -30,6 +30,7 @@ export default React.memo(function NewAdditions({ apps, hasBanner = false }: New
               to={`/app/${app.slug}`} 
               onMouseEnter={() => preloadAppDetails(app.slug)}
               onFocus={() => preloadAppDetails(app.slug)}
+              onTouchStart={() => preloadAppDetails(app.slug)}
               className="flex flex-col gap-1 xxs:gap-1.5 xs:gap-2 group"
             >
               <div className="relative w-full aspect-square">

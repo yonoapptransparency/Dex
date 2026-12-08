@@ -1,51 +1,27 @@
 import { ShieldCheck, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useMemo } from 'react';
+import { getCategorySeo, getCategorySummaryList } from '../../../lib/categorySeo';
 
 interface HomeCategoryGridProps {
   categories: string[];
   apps?: any[];
+  settings?: any;
   setActiveTab: (tab: string) => void;
 }
 
-export default function HomeCategoryGrid({ categories, apps = [], setActiveTab }: HomeCategoryGridProps) {
+export default function HomeCategoryGrid({ categories, apps = [], settings, setActiveTab }: HomeCategoryGridProps) {
   const navigate = useNavigate();
 
   const categoryItems = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Array<{ name: string; slug: string; count: number }> = [];
-
-    const addCat = (rawName: string) => {
-      const trimmed = rawName.trim();
-      const l = trimmed.toLowerCase();
-      if (!trimmed || l === 'all apps' || l === 'all' || l === 'home' || l === 'apps' || l === 'top charts' || l === 'categories') {
-        return;
-      }
-      const slug = l.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-      if (!slug || seen.has(slug)) return;
-      seen.add(slug);
-
-      const count = apps.filter(app => {
-        if (!app?.category) return false;
-        const appCats = String(app.category).toLowerCase().split(',').map(c => c.trim());
-        return appCats.some(c => {
-          const cSlug = c.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-          return c === l || cSlug === slug || c.includes(l) || l.includes(c);
-        });
-      }).length;
-
-      list.push({ name: trimmed, slug, count });
-    };
-
-    categories.forEach(addCat);
-    apps.forEach(a => {
-      if (a?.category) {
-        String(a.category).split(',').forEach(addCat);
-      }
+    return getCategorySummaryList(apps, categories).map((item) => {
+      const catSeo = getCategorySeo(settings, item.slug) || getCategorySeo(settings, item.name);
+      return {
+        ...item,
+        snippet: catSeo?.meta_description || '',
+      };
     });
-
-    return list;
-  }, [categories, apps]);
+  }, [categories, apps, settings]);
 
   return (
     <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 gap-2.5 xs:gap-3.5 animate-fade-in px-0">
@@ -77,6 +53,11 @@ export default function HomeCategoryGrid({ categories, apps = [], setActiveTab }
                   <div className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
                     {cat.count} Verified {cat.count === 1 ? 'App' : 'Apps'}
                   </div>
+                )}
+                {cat.snippet && (
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-1 mt-0.5">
+                    {cat.snippet}
+                  </p>
                 )}
               </div>
             </div>

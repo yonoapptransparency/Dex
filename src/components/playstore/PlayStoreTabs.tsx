@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useData } from '../../contexts/DataContextPublic';
 import { cn } from '../../lib/utilsPublic';
@@ -13,6 +13,7 @@ export const PlayStoreTabs = React.memo(({ activeTab, onTabChange, hideOnSearch 
   const { settings } = useData();
   const location = useLocation();
   const navigate = useNavigate();
+  const activeTabRef = useRef<HTMLAnchorElement | null>(null);
 
   const tabs = React.useMemo(() => {
     let list = settings?.categories && settings.categories.length > 0 
@@ -35,6 +36,17 @@ export const PlayStoreTabs = React.memo(({ activeTab, onTabChange, hideOnSearch 
     });
   }, [tabs]);
 
+  useEffect(() => {
+    if (hideOnSearch || !activeTabRef.current) return;
+    try {
+      activeTabRef.current.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    } catch (_) {}
+  }, [activeTab, hideOnSearch]);
+
   if (hideOnSearch) return null;
   
   const getTabHref = (tab: string): string => {
@@ -53,29 +65,34 @@ export const PlayStoreTabs = React.memo(({ activeTab, onTabChange, hideOnSearch 
   };
 
   const currentPathLower = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const currentFullUrl = `${currentPathLower}${location.search || ''}`;
 
   return (
-    <div className="mb-2 sticky top-[42px] xxs:top-[46px] xs:top-[50px] sm:top-16 z-40 bg-[var(--bg-primary)] py-1 xxs:py-1.5 xs:py-2 px-0">
-      <div className="flex overflow-x-auto no-scrollbar gap-1 xxs:gap-1.5 xs:gap-2">
+    <div className="mb-2.5 sticky top-[42px] xxs:top-[46px] xs:top-[50px] sm:top-16 z-40 bg-[var(--bg-primary)]/95 backdrop-blur-xs border-b border-zinc-200/70 dark:border-white/[0.07] py-1.5 sm:py-2 px-0">
+      <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:gap-2">
         {uniqueTabs.map((tab) => {
+          const isActive = activeTab.toLowerCase() === tab.toLowerCase();
           return (
             <a
               key={tab}
+              ref={isActive ? activeTabRef : undefined}
               href={getTabHref(tab)}
+              aria-current={isActive ? 'page' : undefined}
               onClick={(e) => {
                 if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
                   e.preventDefault();
                   onTabChange(tab);
-                  if (currentPathLower !== '/') {
-                    navigate(getTabHref(tab));
+                  const targetHref = getTabHref(tab);
+                  if (targetHref.toLowerCase() !== currentFullUrl.toLowerCase()) {
+                    navigate(targetHref);
                   }
                 }
               }}
               className={cn(
-                "whitespace-nowrap shrink-0 px-2.5 xxs:px-3 xs:px-4 py-1 xxs:py-1.5 xs:py-2 text-[11px] xxs:text-xs xs:text-sm font-medium transition-all rounded-full border no-underline inline-flex items-center cursor-pointer",
-                activeTab.toLowerCase() === tab.toLowerCase() 
-                  ? "bg-blue-500 text-white border-blue-500 shadow-sm" 
-                  : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-black/5 dark:border-white/5 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                "whitespace-nowrap shrink-0 min-h-[34px] sm:min-h-[38px] px-3 xs:px-3.5 sm:px-4 py-1.5 text-xs sm:text-[13px] font-semibold transition-colors rounded-full border no-underline inline-flex items-center justify-center cursor-pointer",
+                isActive
+                  ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                  : "bg-zinc-100/90 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-200/80 dark:border-white/10 hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
               )}
             >
               {tab}
