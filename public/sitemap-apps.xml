@@ -1,6 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
+    <loc>https://www.rummydex.com/app/share-slots</loc>
+    <lastmod>2026-12-23T07:22:37+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784879544/download_36_zeiyxs.webp</image:loc>
+      <image:title>SHARE SLOTS</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/rummy-91</loc>
+    <lastmod>2026-12-23T07:11:40+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1785780996/download_22_vgi4h1_1_jjm7jx.webp</image:loc>
+      <image:title>RUMMY 91</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/spin-dost</loc>
+    <lastmod>2026-12-23T07:09:12+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1795951999/rummydex_uploads/jv3vghxef3cyujerq9af.webp</image:loc>
+      <image:title>SPIN DOST</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://www.rummydex.com/app/yono-slots</loc>
     <lastmod>2026-12-17T04:56:28+00:00</lastmod>
     <changefreq>weekly</changefreq>
@@ -202,16 +232,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1793678585/rummydex_uploads/wr4kba8ph9ghmst7x6o0.webp</image:loc>
       <image:title>BEST RUMMY</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/spin-dost</loc>
-    <lastmod>2026-12-03T15:41:36+00:00</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1795951999/rummydex_uploads/jv3vghxef3cyujerq9af.webp</image:loc>
-      <image:title>SPIN DOST</image:title>
     </image:image>
   </url>
   <url>
@@ -545,16 +565,6 @@
     </image:image>
   </url>
   <url>
-    <loc>https://www.rummydex.com/app/share-slots</loc>
-    <lastmod>2026-11-03T05:59:42+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784879544/download_36_zeiyxs.webp</image:loc>
-      <image:title>SHARE SLOTS</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://www.rummydex.com/app/777-game</loc>
     <lastmod>2026-11-03T05:58:21+00:00</lastmod>
     <changefreq>weekly</changefreq>
@@ -602,16 +612,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1784878050/download_26_awtrna.webp</image:loc>
       <image:title>ABC RUMMY</image:title>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/rummy-91</loc>
-    <lastmod>2026-10-31T07:02:24+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1785780996/download_22_vgi4h1_1_jjm7jx.webp</image:loc>
-      <image:title>RUMMY 91</image:title>
     </image:image>
   </url>
   <url>
