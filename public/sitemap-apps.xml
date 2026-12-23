@@ -1,6 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
+    <loc>https://www.rummydex.com/app/jiocinema</loc>
+    <lastmod>2026-12-23T16:43:03+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1788313657/images_1__converted_wweaeq.webp</image:loc>
+      <image:title>JioCinema</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790269777/rummydex_uploads/hhwl9qlk7cl7j0nwhht9.webp</image:loc>
+      <image:caption>Screenshot 1 of JioCinema showing gameplay</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790269791/rummydex_uploads/tvkbus72viplcy5gg4cm.webp</image:loc>
+      <image:caption>Screenshot 2 of JioCinema showing gameplay</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790269759/rummydex_uploads/ce8qxkdykgmp5eszhgm5.webp</image:loc>
+      <image:caption>Screenshot 3 of JioCinema showing gameplay</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790269799/rummydex_uploads/nyfoaaqgle1hb8ptaavv.webp</image:loc>
+      <image:caption>Screenshot 4 of JioCinema showing gameplay</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/spin-101</loc>
+    <lastmod>2026-12-23T16:42:05+00:00</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1788454523/rummydex_uploads/qat26qydzzshbkfslrob.png</image:loc>
+      <image:title>SPIN 101</image:title>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://www.rummydex.com/app/kkk-rummy</loc>
+    <lastmod>2026-12-23T16:41:34+00:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1798038274/rummydex_uploads/mdajd0pxwfpklerwssib.png</image:loc>
+      <image:title>KKK RUMMY</image:title>
+    </image:image>
+  </url>
+  <url>
     <loc>https://www.rummydex.com/app/share-slots</loc>
     <lastmod>2026-12-23T07:22:37+00:00</lastmod>
     <changefreq>weekly</changefreq>
@@ -695,16 +741,6 @@
     </image:image>
   </url>
   <url>
-    <loc>https://www.rummydex.com/app/spin-101</loc>
-    <lastmod>2026-10-14T16:13:44+00:00</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_512/v1788454523/rummydex_uploads/qat26qydzzshbkfslrob.png</image:loc>
-      <image:title>SPIN 101</image:title>
-    </image:image>
-  </url>
-  <url>
     <loc>https://www.rummydex.com/app/hindi-777</loc>
     <lastmod>2026-10-11T06:45:59+00:00</lastmod>
     <changefreq>weekly</changefreq>
@@ -820,32 +856,6 @@
     <image:image>
       <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790270348/rummydex_uploads/i4hstmlne7so5jfjrfws.webp</image:loc>
       <image:caption>Screenshot 7 of Kuku TV showing gameplay</image:caption>
-    </image:image>
-  </url>
-  <url>
-    <loc>https://www.rummydex.com/app/jiocinema</loc>
-    <lastmod>2026-09-24T17:10:13+00:00</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/diewalae4/image/upload/f_auto,q_auto,w_512/v1788313657/images_1__converted_wweaeq.webp</image:loc>
-      <image:title>JioCinema</image:title>
-    </image:image>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790269777/rummydex_uploads/hhwl9qlk7cl7j0nwhht9.webp</image:loc>
-      <image:caption>Screenshot 1 of JioCinema showing gameplay</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790269791/rummydex_uploads/tvkbus72viplcy5gg4cm.webp</image:loc>
-      <image:caption>Screenshot 2 of JioCinema showing gameplay</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790269759/rummydex_uploads/ce8qxkdykgmp5eszhgm5.webp</image:loc>
-      <image:caption>Screenshot 3 of JioCinema showing gameplay</image:caption>
-    </image:image>
-    <image:image>
-      <image:loc>https://res.cloudinary.com/veqj16xh/image/upload/f_auto,q_auto,w_800/v1790269799/rummydex_uploads/nyfoaaqgle1hb8ptaavv.webp</image:loc>
-      <image:caption>Screenshot 4 of JioCinema showing gameplay</image:caption>
     </image:image>
   </url>
   <url>
